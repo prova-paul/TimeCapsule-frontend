@@ -1,0 +1,148 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:time_capsule/core/api/session.dart';
+import 'package:time_capsule/core/errors/app_error.dart';
+import 'package:time_capsule/core/routing/app_router.dart';
+import 'package:time_capsule/core/time/browser_time_zone.dart';
+import 'package:time_capsule/features/auth/domain/auth_repository.dart';
+import 'package:time_capsule/features/auth/providers.dart';
+import 'package:time_capsule/features/profile/domain/profile_repository.dart';
+import 'package:time_capsule/features/profile/providers.dart';
+import 'package:time_capsule/main.dart';
+
+class FakeAuth implements AuthRepository {
+  final signUps = <List<String>>[];
+  AppError? loginError;
+  String? verified;
+
+  @override
+  Future<void> signUp({required String fullName, required String email, required String password, required String timeZone}) async =>
+      signUps.add([fullName, email, password, timeZone]);
+
+  @override
+  Future<void> verify(String token) async => verified = token;
+
+  @override
+  Future<String> login(String email, String password) async {
+    if (loginError != null) throw loginError!;
+    return 'access';
+  }
+}
+
+class FakeSessionApi implements SessionApi {
+  String? refreshResult;
+  var loggedOut = false;
+
+  @override
+  Future<String?> refresh() async => refreshResult;
+
+  @override
+  Future<void> logout() async => loggedOut = true;
+}
+
+class FakeProfiles implements ProfileRepository {
+  @override
+  Future<Profile> fetch() async => const Profile(fullName: 'Rina Das', email: 'rina@example.com', homeTimeZone: 'Asia/Dhaka', remindersEnabled: true);
+}
+
+void main() {
+  late FakeAuth auth;
+  late FakeSessionApi session;
+
+  Future<void> start(WidgetTester tester, {String location = '/'}) async {
+    tester.view.physicalSize = const Size(1280, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        authRepositoryProvider.overrideWithValue(auth),
+        sessionApiProvider.overrideWithValue(session),
+        profileRepositoryProvider.overrideWithValue(FakeProfiles()),
+        browserTimeZoneProvider.overrideWithValue('Asia/Dhaka'),
+        initialLocationProvider.overrideWithValue(location),
+      ],
+      child: const TimeCapsuleApp(),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> fill(WidgetTester tester, String label, String text) => tester.enterText(find.widgetWithText(TextField, label), text);
+
+  setUp(() {
+    auth = FakeAuth();
+    session = FakeSessionApi();
+  });
+
+  testWidgets('Weak password: inline error and sign-up does not proceed', (tester) async {
+    await start(tester, location: '/sign-up');
+    await fill(tester, 'Full name', 'Rina Das');
+    await fill(tester, 'Email', 'rina@example.com');
+    await fill(tester, 'Password', 'abcdefgh');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign up'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Use at least 8 characters, with a letter and a number.'), findsOneWidget);
+    expect(auth.signUps, isEmpty);
+  });
+
+  testWidgets('Sign up sends the browser zone and shows "check your email"', (tester) async {
+    await start(tester, location: '/sign-up');
+    await fill(tester, 'Full name', 'Rina Das');
+    await fill(tester, 'Email', 'rina@example.com');
+    await fill(tester, 'Password', 'secret123');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign up'));
+    await tester.pumpAndSettle();
+
+    expect(auth.signUps.single, ['Rina Das', 'rina@example.com', 'secret123', 'Asia/Dhaka']);
+    expect(find.textContaining('Check your email'), findsOneWidget);
+  });
+
+  testWidgets('Verify link: the token is sent and the user can log in', (tester) async {
+    await start(tester, location: '/verify?token=abc');
+    expect(auth.verified, 'abc');
+    expect(find.textContaining('verified'), findsOneWidget);
+  });
+
+  for (final (error, text) in [
+    (const InvalidCredentialsError(), 'Email or password is incorrect.'),
+    (const EmailNotVerifiedError(), 'Please verify your email first. Check your inbox for the link.'),
+    (const AuthRateLimitedError(), 'Too many attempts. Wait a few minutes and try again.'),
+  ]) {
+    testWidgets('Login error shows: $text', (tester) async {
+      auth.loginError = error;
+      await start(tester, location: '/login');
+      await fill(tester, 'Email', 'rina@example.com');
+      await fill(tester, 'Password', 'secret123');
+      await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
+      await tester.pumpAndSettle();
+      expect(find.text(text), findsOneWidget);
+    });
+  }
+
+  testWidgets('Login lands signed in; Log out from Profile Settings ends the session', (tester) async {
+    await start(tester, location: '/login');
+    await fill(tester, 'Email', 'rina@example.com');
+    await fill(tester, 'Password', 'secret123');
+    await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Profile settings'), findsOneWidget);
+    expect(find.text('rina@example.com'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(TextButton, 'Log out'));
+    await tester.pumpAndSettle();
+    expect(session.loggedOut, isTrue);
+    expect(find.widgetWithText(FilledButton, 'Log in'), findsOneWidget);
+  });
+
+  testWidgets('Refresh fails: a protected page lands on Log in', (tester) async {
+    await start(tester, location: '/settings');
+    expect(find.widgetWithText(FilledButton, 'Log in'), findsOneWidget);
+  });
+
+  testWidgets('A valid refresh cookie restores the session on load', (tester) async {
+    session.refreshResult = 'access';
+    await start(tester, location: '/settings');
+    expect(find.text('Profile settings'), findsOneWidget);
+  });
+}

@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../api/api_client.dart';
 
 /// BR-04: only the error's type and stack leave the browser, never its message.
 Map<String, String> scrubbedReport(Object error, StackTrace stack) {
@@ -34,3 +37,8 @@ class ErrorReporter {
     };
   }
 }
+
+/// Null when no API is configured (tests, local runs without a backend).
+final errorReporterProvider = Provider<ErrorReporter?>(
+  (ref) => apiBaseUrl.isEmpty ? null : ErrorReporter(Dio(BaseOptions(baseUrl: apiBaseUrl))),
+);

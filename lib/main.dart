@@ -1,26 +1,26 @@
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 
 import 'core/reporting/error_reporter.dart';
+import 'core/routing/app_router.dart';
 import 'core/theme/app_theme.dart';
-import 'features/auth/presentation/landing_screen.dart';
-
-/// The only value the build receives (`--dart-define=API_BASE_URL`).
-const apiBaseUrl = String.fromEnvironment('API_BASE_URL');
 
 void main() {
-  if (apiBaseUrl.isNotEmpty) ErrorReporter(Dio(BaseOptions(baseUrl: apiBaseUrl))).install();
-  runApp(const TimeCapsuleApp());
+  usePathUrlStrategy(); // emailed links like /verify?token=… must open their screen
+  final container = ProviderContainer();
+  container.read(errorReporterProvider)?.install();
+  runApp(UncontrolledProviderScope(container: container, child: const TimeCapsuleApp()));
   // Web builds hide the semantics tree by default; Playwright and screen readers need it.
   SemanticsBinding.instance.ensureSemantics();
 }
 
-class TimeCapsuleApp extends StatelessWidget {
+class TimeCapsuleApp extends ConsumerWidget {
   const TimeCapsuleApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(title: 'TimeCapsule', theme: buildAppTheme(), home: const LandingScreen());
+  Widget build(BuildContext context, WidgetRef ref) {
+    return MaterialApp.router(title: 'TimeCapsule', theme: buildAppTheme(), routerConfig: ref.watch(routerProvider));
   }
 }
