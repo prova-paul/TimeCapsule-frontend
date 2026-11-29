@@ -102,6 +102,9 @@ class FakeProfiles implements ProfileRepository {
   Future<String> changePassword(String currentPassword, String newPassword) async => 'a';
 
   @override
+  Future<Profile> uploadAvatar(PickedImage image) => fetch();
+
+  @override
   Future<List<String>> timeZones() async => const ['UTC'];
 }
 

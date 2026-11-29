@@ -1,10 +1,15 @@
+import '../../../core/files/image_picker.dart';
+
 class Profile {
-  const Profile({required this.fullName, required this.email, required this.homeTimeZone, required this.remindersEnabled});
+  const Profile({required this.fullName, required this.email, required this.homeTimeZone, required this.remindersEnabled, this.avatarUrl});
 
   final String fullName;
   final String email;
   final String homeTimeZone;
   final bool remindersEnabled;
+
+  /// 1-hour pre-signed URL.
+  final String? avatarUrl;
 }
 
 /// Failures are thrown as `AppError`.
@@ -18,4 +23,6 @@ abstract interface class ProfileRepository {
   Future<String> changePassword(String currentPassword, String newPassword);
 
   Future<List<String>> timeZones();
+
+  Future<Profile> uploadAvatar(PickedImage image);
 }

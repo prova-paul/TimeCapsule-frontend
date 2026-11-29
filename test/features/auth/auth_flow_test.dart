@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:time_capsule/core/api/session.dart';
 import 'package:time_capsule/core/errors/app_error.dart';
+import 'package:time_capsule/core/files/image_picker.dart';
 import 'package:time_capsule/core/routing/app_router.dart';
 import 'package:time_capsule/core/time/browser_time_zone.dart';
 import 'package:time_capsule/features/auth/domain/auth_repository.dart';
@@ -63,6 +64,9 @@ class FakeProfiles implements ProfileRepository {
 
   @override
   Future<String> changePassword(String currentPassword, String newPassword) async => 'access';
+
+  @override
+  Future<Profile> uploadAvatar(PickedImage image) => fetch();
 
   @override
   Future<List<String>> timeZones() async => const ['Asia/Dhaka', 'UTC'];

@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:time_capsule/core/api/session.dart';
+import 'dart:typed_data';
+
 import 'package:time_capsule/core/errors/app_error.dart';
+import 'package:time_capsule/core/files/image_picker.dart';
 import 'package:time_capsule/core/routing/app_router.dart';
 import 'package:time_capsule/core/time/browser_time_zone.dart';
 import 'package:time_capsule/features/profile/domain/profile_repository.dart';
@@ -36,6 +39,20 @@ class FakeProfiles implements ProfileRepository {
     return 'new-access';
   }
 
+  final avatars = <String>[];
+
+  @override
+  Future<Profile> uploadAvatar(PickedImage image) async {
+    avatars.add(image.mimeType);
+    return profile = Profile(
+      fullName: profile.fullName,
+      email: profile.email,
+      homeTimeZone: profile.homeTimeZone,
+      remindersEnabled: profile.remindersEnabled,
+      avatarUrl: 'https://r2.test/avatars/u1/avatar.png',
+    );
+  }
+
   @override
   Future<List<String>> timeZones() async => const ['America/New_York', 'Asia/Dhaka', 'Europe/Lisbon', 'Europe/London', 'UTC'];
 }
@@ -50,6 +67,7 @@ class SignedIn implements SessionApi {
 
 void main() {
   late FakeProfiles profiles;
+  PickedImage? picked;
 
   Future<void> start(WidgetTester tester, {String browserZone = 'Asia/Dhaka'}) async {
     tester.view.physicalSize = const Size(1280, 2000);
@@ -59,6 +77,7 @@ void main() {
       overrides: [
         sessionApiProvider.overrideWithValue(SignedIn()),
         profileRepositoryProvider.overrideWithValue(profiles),
+        imagePickerProvider.overrideWithValue(() async => picked),
         browserTimeZoneProvider.overrideWithValue(browserZone),
         initialLocationProvider.overrideWithValue('/settings'),
       ],
@@ -132,5 +151,24 @@ void main() {
   testWidgets('No prompt when the zones match', (tester) async {
     await start(tester);
     expect(find.textContaining('Your device is in'), findsNothing);
+  });
+
+  testWidgets('Upload a profile photo from Profile Settings', (tester) async {
+    picked = PickedImage(name: 'me.png', bytes: Uint8List(100), mimeType: 'image/png');
+    await start(tester);
+    await tester.tap(find.widgetWithText(TextButton, 'Change photo'));
+    await tester.pumpAndSettle();
+    expect(profiles.avatars, ['image/png']);
+    final avatar = tester.widget<CircleAvatar>(find.byType(CircleAvatar));
+    expect((avatar.foregroundImage as NetworkImage).url, 'https://r2.test/avatars/u1/avatar.png');
+  });
+
+  testWidgets('A GIF profile photo is refused with its reason', (tester) async {
+    picked = PickedImage(name: 'me.gif', bytes: Uint8List(100), mimeType: 'image/gif');
+    await start(tester);
+    await tester.tap(find.widgetWithText(TextButton, 'Change photo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Not JPG, PNG or WebP'), findsOneWidget);
+    expect(profiles.avatars, isEmpty);
   });
 }

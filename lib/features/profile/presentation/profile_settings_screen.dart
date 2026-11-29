@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/api/session.dart';
 import '../../../core/errors/app_error.dart';
+import '../../../core/files/image_picker.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/character_counter.dart';
 import '../domain/profile_repository.dart';
@@ -77,6 +78,14 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
     super.dispose();
   }
 
+  Future<void> _pickAvatar() async {
+    final image = await ref.read(imagePickerProvider)();
+    if (image == null || !mounted) return;
+    if (imageRejection(image) case final rejected?) return setState(() => _status = messageFor(rejected));
+    final error = await ref.read(profileControllerProvider.notifier).uploadAvatar(image);
+    if (error != null && mounted) setState(() => _status = messageFor(error));
+  }
+
   Future<void> _pickZone() async {
     final zones = await ref.read(profileRepositoryProvider).timeZones();
     if (!mounted) return;
@@ -103,6 +112,20 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpacing.md,
       children: [
+        Row(
+          spacing: AppSpacing.md,
+          children: [
+            CircleAvatar(
+              radius: AppSpacing.xxl,
+              backgroundColor: AppColors.secondary,
+              foregroundImage: widget.profile.avatarUrl == null ? null : NetworkImage(widget.profile.avatarUrl!),
+              // Expired or blocked URL: fall back to the initial.
+              onForegroundImageError: widget.profile.avatarUrl == null ? null : (_, _) {},
+              child: ExcludeSemantics(child: Text(widget.profile.fullName.characters.firstOrNull?.toUpperCase() ?? '')),
+            ),
+            TextButton(onPressed: _pickAvatar, child: const Text('Change photo')),
+          ],
+        ),
         Text('Email', style: text.labelMedium),
         Text(widget.profile.email, style: text.bodyLarge),
         ValueListenableBuilder(

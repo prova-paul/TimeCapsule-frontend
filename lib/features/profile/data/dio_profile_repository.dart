@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../../core/errors/app_error.dart';
+import '../../../core/files/image_picker.dart';
 import '../domain/profile_repository.dart';
 
 Profile profileFromJson(Map<String, dynamic> j) => Profile(
@@ -8,6 +9,7 @@ Profile profileFromJson(Map<String, dynamic> j) => Profile(
       email: j['email'] as String,
       homeTimeZone: j['homeTimeZone'] as String,
       remindersEnabled: j['remindersEnabled'] as bool,
+      avatarUrl: j['avatarUrl'] as String?,
     );
 
 class DioProfileRepository implements ProfileRepository {
@@ -41,6 +43,12 @@ class DioProfileRepository implements ProfileRepository {
   Future<String> changePassword(String currentPassword, String newPassword) => _call(() async {
         final res = await _dio.post<Map<String, dynamic>>('/auth/password', data: {'currentPassword': currentPassword, 'newPassword': newPassword});
         return res.data!['accessToken'] as String;
+      });
+
+  @override
+  Future<Profile> uploadAvatar(PickedImage image) => _call(() async {
+        final form = FormData.fromMap({'file': MultipartFile.fromBytes(image.bytes, filename: image.name, contentType: DioMediaType.parse(image.mimeType))});
+        return profileFromJson((await _dio.put<Map<String, dynamic>>('/profile/avatar', data: form)).data!);
       });
 
   @override

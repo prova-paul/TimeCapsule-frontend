@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/session.dart';
+import '../../../core/files/image_picker.dart';
 import '../../../core/time/browser_time_zone.dart';
 import '../domain/profile_repository.dart';
 import '../providers.dart';
@@ -8,6 +9,15 @@ import '../providers.dart';
 class ProfileController extends AsyncNotifier<Profile> {
   @override
   Future<Profile> build() => ref.read(profileRepositoryProvider).fetch();
+
+  Future<Object?> uploadAvatar(PickedImage image) async {
+    try {
+      state = AsyncData(await ref.read(profileRepositoryProvider).uploadAvatar(image));
+      return null;
+    } catch (e) {
+      return e;
+    }
+  }
 
   /// Returns the error, or null when saved.
   Future<Object?> save({String? fullName, bool? remindersEnabled, String? homeTimeZone}) async {
