@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
 import 'core/reporting/error_reporter.dart';
+import 'core/theme/app_theme.dart';
 import 'features/auth/presentation/landing_screen.dart';
 
 /// The only value the build receives (`--dart-define=API_BASE_URL`).
@@ -20,6 +21,6 @@ class TimeCapsuleApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(title: 'TimeCapsule', home: LandingScreen());
+    return MaterialApp(title: 'TimeCapsule', theme: buildAppTheme(), home: const LandingScreen());
   }
 }
