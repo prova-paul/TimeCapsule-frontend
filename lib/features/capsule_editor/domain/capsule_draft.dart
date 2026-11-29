@@ -35,6 +35,17 @@ class RecipientInput {
   final String? email;
 }
 
+class PhotoItem {
+  const PhotoItem({required this.id, required this.url, this.caption, this.description});
+
+  final String id;
+
+  /// 1-hour pre-signed URL.
+  final String url;
+  final String? caption;
+  final String? description;
+}
+
 const _keep = Object();
 
 class CapsuleDraft {
@@ -48,6 +59,7 @@ class CapsuleDraft {
     this.recipient,
     this.coverUrl,
     this.openingDate,
+    this.photos = const [],
   });
 
   final String id;
@@ -64,9 +76,11 @@ class CapsuleDraft {
   /// A calendar date, no time.
   final DateTime? openingDate;
 
+  final List<PhotoItem> photos;
+
   bool get isSealed => status == 'sealed';
 
-  CapsuleDraft copyWith({Object? recipient = _keep, Object? coverUrl = _keep}) => CapsuleDraft(
+  CapsuleDraft copyWith({Object? recipient = _keep, Object? coverUrl = _keep, List<PhotoItem>? photos}) => CapsuleDraft(
         id: id,
         status: status,
         title: title,
@@ -76,6 +90,7 @@ class CapsuleDraft {
         recipient: identical(recipient, _keep) ? this.recipient : recipient as Recipient?,
         coverUrl: identical(coverUrl, _keep) ? this.coverUrl : coverUrl as String?,
         openingDate: openingDate,
+        photos: photos ?? this.photos,
       );
 }
 
@@ -104,6 +119,11 @@ abstract interface class CapsuleEditorRepository {
 
   /// Seals a complete Draft for good; MISSING_FIELDS, INVALID_OPENING_DATE or NOT_DRAFT otherwise.
   Future<void> seal(String id);
+
+  /// One Photo per call; the server re-checks type, size, Draft and the 30-Photo limit.
+  Future<PhotoItem> addPhoto(String id, PickedImage image, {void Function(double)? onProgress});
+
+  Future<PhotoItem> updatePhoto(String capsuleId, String photoId, {String? caption, String? description});
 
   /// Adds or replaces the cover; [onProgress] gets 0–1.
   Future<CapsuleDraft> uploadCover(String id, PickedImage image, {void Function(double)? onProgress});

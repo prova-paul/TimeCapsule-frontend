@@ -4,6 +4,13 @@ import '../../../core/errors/app_error.dart';
 import '../../../core/files/image_picker.dart';
 import '../domain/capsule_draft.dart';
 
+PhotoItem photoFromJson(Map<String, dynamic> j, [String? url]) => PhotoItem(
+      id: j['id'] as String,
+      url: url ?? j['url'] as String,
+      caption: j['caption'] as String?,
+      description: j['description'] as String?,
+    );
+
 CapsuleDraft draftFromJson(Map<String, dynamic> j) => CapsuleDraft(
       id: j['id'] as String,
       status: j['status'] as String,
@@ -12,6 +19,7 @@ CapsuleDraft draftFromJson(Map<String, dynamic> j) => CapsuleDraft(
       customLabel: j['customLabel'] as String?,
       message: j['message'] as String?,
       coverUrl: j['coverUrl'] as String?,
+      photos: [for (final p in (j['photos'] as List?) ?? const []) photoFromJson(p as Map<String, dynamic>)],
       openingDate: switch (j['openingDate']) {
         final String d => DateTime.parse(d),
         _ => null,
@@ -68,6 +76,24 @@ class DioCapsuleEditorRepository implements CapsuleEditorRepository {
   Future<CapsuleDraft> setRecipient(String id, RecipientInput input) => _call(() async {
         final body = input.isSelf ? {'isSelf': true} : {'recipientName': input.name, 'recipientEmail': input.email};
         return draftFromJson((await _dio.post<Map<String, dynamic>>('/capsules/$id/recipient', data: body)).data!);
+      });
+
+  @override
+  Future<PhotoItem> addPhoto(String id, PickedImage image, {void Function(double)? onProgress}) => _call(() async {
+        final form = FormData.fromMap({'file': MultipartFile.fromBytes(image.bytes, filename: image.name, contentType: DioMediaType.parse(image.mimeType))});
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/capsules/$id/photos',
+          data: form,
+          onSendProgress: (sent, total) => onProgress?.call(total > 0 ? sent / total : 0),
+        );
+        // The new Photo's URL comes with the next Draft read; show the local bytes until then.
+        return photoFromJson(res.data!, '');
+      });
+
+  @override
+  Future<PhotoItem> updatePhoto(String capsuleId, String photoId, {String? caption, String? description}) => _call(() async {
+        final res = await _dio.patch<Map<String, dynamic>>('/capsules/$capsuleId/photos/$photoId', data: {'caption': caption, 'description': description});
+        return photoFromJson(res.data!, '');
       });
 
   @override

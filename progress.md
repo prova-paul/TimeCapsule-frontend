@@ -13,6 +13,7 @@
 | #11 Draft cover image | Built | 5 added: placeholder then 16:9 cover after upload, wrong type and > 10 MB refused before upload, server reason shown | Browser file chooser via `package:web` (no new dependency), upload with progress, cover shown from the pre-signed URL |
 | #12 Seal a Capsule | Built | 5 added: no-contact warning (and none for Myself), MISSING_FIELDS marks fields, sealed view has no edit controls, stale tab shows the approved text, date picker from tomorrow saved with the Draft | Opening date picker (tomorrow – 10 years), Seal with confirmation; sealed view is a stand-in until Capsule Details (#16) |
 | #13 Avatar upload | Built | 2 added: upload from Profile Settings shows the photo, GIF refused with its reason | Avatar with initial fallback and "Change photo" on Profile settings |
+| #20 Add Photos to a Draft | Built | 5 added: mixed selection (3 upload, 2 reasons), server rejection per file, 31st → limit text, at most 3 uploads at once, captions + descriptions saved with the Draft | Multi-file chooser, per-file reasons and progress, local preview until the next load |
 
 ## Pending
 - Reduced motion: no animated transition exists yet; the first animated screen (#14/#16) must read `MediaQuery.disableAnimations` and skip motion.

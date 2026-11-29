@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -34,6 +36,19 @@ class EditorScreen extends ConsumerWidget {
 
 enum _RecipientChoice { none, self, someoneElse }
 
+/// One picked file in the upload list.
+class _Upload {
+  _Upload(this.image, this.reason);
+
+  final PickedImage image;
+  String? reason;
+  double progress = 0;
+  bool done = false;
+}
+
+const _maxPhotos = 30;
+const _parallelUploads = 3;
+
 final _email = RegExp(r'^\S+@\S+\.\S+$');
 
 class _EditorForm extends ConsumerStatefulWidget {
@@ -63,6 +78,10 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
   late String? _coverUrl = widget.initial?.coverUrl;
   double? _uploadProgress;
   String? _coverError;
+  late final _photos = [...?widget.initial?.photos];
+  final _photoText = <String, (TextEditingController, TextEditingController)>{};
+  final _localBytes = <String, Uint8List>{};
+  final _uploads = <_Upload>[];
   late DateTime? _openingDate = widget.initial?.openingDate;
   late var _sealed = widget.initial?.isSealed ?? false;
   Object? _error;
@@ -77,6 +96,10 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
     _message.dispose();
     _recipientName.dispose();
     _recipientEmail.dispose();
+    for (final (caption, description) in _photoText.values) {
+      caption.dispose();
+      description.dispose();
+    }
     super.dispose();
   }
 
@@ -105,6 +128,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
         error = null;
       }
     }
+    error ??= await _saveCaptions();
     if (!mounted) return false;
     setState(() {
       _saving = false;
@@ -120,6 +144,98 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
     }
     return error == null && recipientErrors.isEmpty;
   }
+
+  Future<Object?> _saveCaptions() async {
+    for (final photo in _photos) {
+      final (caption, description) = _textFor(photo);
+      if (caption.text == (photo.caption ?? '') && description.text == (photo.description ?? '')) continue;
+      final error = await _controller.updatePhoto(photo.id, caption.text, description.text);
+      if (error != null) return error;
+    }
+    return null;
+  }
+
+  (TextEditingController, TextEditingController) _textFor(PhotoItem p) =>
+      _photoText.putIfAbsent(p.id, () => (TextEditingController(text: p.caption), TextEditingController(text: p.description)));
+
+  /// Invalid files get their reason; valid ones upload, at most [_parallelUploads] at a time.
+  Future<void> _addPhotos() async {
+    final files = await ref.read(imagesPickerProvider)();
+    if (files.isEmpty || !mounted) return;
+    if (_draftId == null) await _save(); // Photos need a saved Draft
+    if (_draftId == null || !mounted) return;
+    var slots = _maxPhotos - _photos.length - _uploads.where((u) => u.reason == null && !u.done).length;
+    final batch = [
+      for (final f in files)
+        _Upload(f, switch (imageRejection(f)) {
+          final rejected? => messageFor(rejected),
+          null when slots-- <= 0 => messageFor(const FileRejectedError(FileRejectReason.limitReached)),
+          null => null,
+        }),
+    ];
+    setState(() => _uploads.addAll(batch));
+    final queue = batch.where((u) => u.reason == null).toList();
+    Future<void> worker() async {
+      while (queue.isNotEmpty) {
+        final upload = queue.removeAt(0);
+        try {
+          final photo = await _controller.addPhoto(upload.image, (p) => mounted ? setState(() => upload.progress = p) : null);
+          _localBytes[photo.id] = upload.image.bytes;
+          if (mounted) {
+            setState(() {
+              upload.done = true;
+              _photos.add(photo);
+            });
+          }
+        } catch (e) {
+          if (mounted) setState(() => upload.reason = messageFor(appErrorFrom(e)));
+        }
+      }
+    }
+
+    await Future.wait([for (var i = 0; i < _parallelUploads; i++) worker()]);
+  }
+
+  Widget _photosSection(TextTheme text) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpacing.sm,
+        children: [
+          Text('Photos (${_photos.length} / $_maxPhotos)', style: text.labelMedium),
+          for (final u in _uploads.where((u) => !u.done))
+            u.reason != null
+                ? Text('${u.image.name}: ${u.reason}', style: text.bodyMedium!.copyWith(color: AppColors.error))
+                : Row(spacing: AppSpacing.sm, children: [
+                    Flexible(child: Text(u.image.name, style: text.bodyMedium)),
+                    Expanded(child: LinearProgressIndicator(value: u.progress)),
+                  ]),
+          for (final photo in _photos)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpacing.md,
+              children: [
+                ClipRRect(
+                  borderRadius: const BorderRadius.all(Radius.circular(AppRadius.control)),
+                  child: SizedBox.square(
+                    dimension: AppSpacing.xxxxl,
+                    child: _localBytes[photo.id] != null
+                        ? Image.memory(_localBytes[photo.id]!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const CoverPlaceholder())
+                        : Image.network(photo.url, fit: BoxFit.cover, errorBuilder: (_, _, _) => const CoverPlaceholder()),
+                  ),
+                ),
+                Expanded(
+                  child: Column(children: [
+                    TextField(controller: _textFor(photo).$1, maxLength: 150, decoration: const InputDecoration(labelText: 'Caption')),
+                    TextField(controller: _textFor(photo).$2, maxLength: 500, maxLines: null, decoration: const InputDecoration(labelText: 'Description')),
+                  ]),
+                ),
+              ],
+            ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(onPressed: _photos.length < _maxPhotos ? _addPhotos : null, child: const Text('Add photos')),
+          ),
+        ],
+      );
 
   Future<void> _seal() async {
     if (!await _save() || !mounted) return;
@@ -288,6 +404,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
               if (missing.contains('category')) Text('Choose a category to seal.', style: text.labelMedium!.copyWith(color: AppColors.error)),
               if (_category == Category.other) _counted(_label, 'Custom label', Limits.customLabel, 'customLabel'),
               _counted(_message, 'Message', Limits.message, 'message', minLines: 8),
+              _photosSection(text),
               Text('Opening date', style: text.labelMedium),
               Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,

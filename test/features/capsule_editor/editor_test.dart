@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:time_capsule/core/api/session.dart';
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:time_capsule/core/errors/app_error.dart';
@@ -65,6 +66,33 @@ class FakeDrafts implements CapsuleEditorRepository {
     stored = CapsuleDraft(id: id, status: 'sealed', title: stored.title, openingDate: stored.openingDate, recipient: stored.recipient);
   }
 
+  final added = <String>[];
+  final photoTexts = <String>[];
+  var inFlight = 0, maxInFlight = 0;
+  Completer<void>? gate;
+  final failNames = <String, Object>{};
+
+  @override
+  Future<PhotoItem> addPhoto(String id, PickedImage image, {void Function(double)? onProgress}) async {
+    inFlight++;
+    maxInFlight = inFlight > maxInFlight ? inFlight : maxInFlight;
+    try {
+      if (gate != null) await gate!.future;
+      if (failNames[image.name] case final e?) throw e;
+      onProgress?.call(1);
+      added.add(image.name);
+      return PhotoItem(id: 'p-${image.name}', url: 'https://r2.test/${image.name}');
+    } finally {
+      inFlight--;
+    }
+  }
+
+  @override
+  Future<PhotoItem> updatePhoto(String capsuleId, String photoId, {String? caption, String? description}) async {
+    photoTexts.add('$photoId|$caption|$description');
+    return PhotoItem(id: photoId, url: 'u', caption: caption, description: description);
+  }
+
   final covers = <String>[];
   Object? coverError;
 
@@ -111,6 +139,7 @@ class FakeProfiles implements ProfileRepository {
 void main() {
   late FakeDrafts drafts;
   PickedImage? picked;
+  var pickedMany = <PickedImage>[];
 
   Future<void> start(WidgetTester tester, String location) async {
     tester.view.physicalSize = const Size(1280, 2000);
@@ -122,6 +151,7 @@ void main() {
         profileRepositoryProvider.overrideWithValue(FakeProfiles()),
         capsuleEditorRepositoryProvider.overrideWithValue(drafts),
         imagePickerProvider.overrideWithValue(() async => picked),
+        imagesPickerProvider.overrideWithValue(() async => pickedMany),
         initialLocationProvider.overrideWithValue(location),
       ],
       child: const TimeCapsuleApp(),
@@ -367,6 +397,70 @@ void main() {
       await tester.pumpAndSettle();
       final now = DateTime.now();
       expect(drafts.saved.last.openingDate, DateTime(now.year, now.month, now.day + 1));
+    });
+  });
+
+  group('Photos', () {
+    PickedImage img(String name, String mime, [int size = 1000]) => PickedImage(name: name, bytes: Uint8List(size), mimeType: mime);
+
+    Future<void> addPhotos(WidgetTester tester, List<PickedImage> files) async {
+      pickedMany = files;
+      await tester.ensureVisible(find.widgetWithText(TextButton, 'Add photos'));
+      await tester.tap(find.widgetWithText(TextButton, 'Add photos'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Mixed selection: valid files upload, the others list their reasons', (tester) async {
+      await start(tester, '/capsules/c1/edit');
+      await addPhotos(tester, [
+        img('a.jpg', 'image/jpeg'),
+        img('b.jpg', 'image/jpeg'),
+        img('c.jpg', 'image/jpeg'),
+        img('big.png', 'image/png', 12 * 1024 * 1024),
+        img('anim.gif', 'image/gif'),
+      ]);
+      expect(drafts.added, unorderedEquals(['a.jpg', 'b.jpg', 'c.jpg']));
+      expect(find.text('big.png: Larger than 10 MB'), findsOneWidget);
+      expect(find.text('anim.gif: Not JPG, PNG or WebP'), findsOneWidget);
+    });
+
+    testWidgets('Server rejects a file: that file shows its reason, the others continue', (tester) async {
+      drafts.failNames['bad.jpg'] = const FileRejectedError(FileRejectReason.wrongType);
+      await start(tester, '/capsules/c1/edit');
+      await addPhotos(tester, [img('ok.jpg', 'image/jpeg'), img('bad.jpg', 'image/jpeg')]);
+      expect(drafts.added, ['ok.jpg']);
+      expect(find.text('bad.jpg: Not JPG, PNG or WebP'), findsOneWidget);
+    });
+
+    testWidgets('31st photo: Limit of 30 photos reached', (tester) async {
+      drafts.stored = drafts.stored.copyWith(photos: [for (var i = 0; i < 29; i++) PhotoItem(id: 'p$i', url: 'u$i')]);
+      await start(tester, '/capsules/c1/edit');
+      await addPhotos(tester, [img('x.jpg', 'image/jpeg'), img('y.jpg', 'image/jpeg')]);
+      expect(drafts.added, ['x.jpg']);
+      expect(find.text('y.jpg: Limit of 30 photos reached'), findsOneWidget);
+    });
+
+    testWidgets('At most 3 uploads run at once', (tester) async {
+      drafts.gate = Completer();
+      await start(tester, '/capsules/c1/edit');
+      pickedMany = [for (var i = 0; i < 5; i++) img('$i.jpg', 'image/jpeg')];
+      await tester.tap(find.widgetWithText(TextButton, 'Add photos'));
+      await tester.pump();
+      expect(drafts.maxInFlight, 3);
+      drafts.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(drafts.added, hasLength(5));
+      expect(drafts.maxInFlight, 3);
+    });
+
+    testWidgets('Captions and descriptions are saved with the Draft', (tester) async {
+      drafts.stored = drafts.stored.copyWith(photos: const [PhotoItem(id: 'p1', url: 'u1')]);
+      await start(tester, '/capsules/c1/edit');
+      await tester.enterText(field('Caption'), 'Beach');
+      await tester.enterText(field('Description'), 'Summer');
+      await tester.tap(find.widgetWithText(FilledButton, 'Save draft'));
+      await tester.pumpAndSettle();
+      expect(drafts.photoTexts, ['p1|Beach|Summer']);
     });
   });
 }

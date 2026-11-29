@@ -25,3 +25,6 @@ FileRejectedError? imageRejection(PickedImage image) => !_allowed.contains(image
 
 /// Opens the browser's file chooser; null when cancelled.
 final imagePickerProvider = Provider<Future<PickedImage?> Function()>((ref) => impl.pickImage);
+
+/// Several files at once; empty when cancelled.
+final imagesPickerProvider = Provider<Future<List<PickedImage>> Function()>((ref) => impl.pickImages);

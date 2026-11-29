@@ -52,6 +52,20 @@ class DraftController extends AsyncNotifier<CapsuleDraft?> {
     }
   }
 
+  /// Throws `AppError`; the caller lists the reason next to that file.
+  Future<PhotoItem> addPhoto(PickedImage image, void Function(double) onProgress) =>
+      ref.read(capsuleEditorRepositoryProvider).addPhoto(state.value!.id, image, onProgress: onProgress);
+
+  Future<Object?> updatePhoto(String photoId, String caption, String description) async {
+    String? orNull(String s) => s.trim().isEmpty ? null : s.trim();
+    try {
+      await ref.read(capsuleEditorRepositoryProvider).updatePhoto(state.value!.id, photoId, caption: orNull(caption), description: orNull(description));
+      return null;
+    } catch (e) {
+      return e;
+    }
+  }
+
   Future<Object?> uploadCover(PickedImage image, void Function(double) onProgress) async {
     try {
       state = AsyncData(await ref.read(capsuleEditorRepositoryProvider).uploadCover(state.value!.id, image, onProgress: onProgress));
