@@ -1,11 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Loads the bundled fonts so goldens show real glyphs, and tolerates the tiny
-/// anti-aliasing drift between macOS and Linux CI.
+/// Loads the bundled fonts so goldens show real glyphs. Goldens are Linux images (CI is the
+/// reference); other systems render text slightly differently, so they skip the compare.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   TestWidgetsFlutterBinding.ensureInitialized();
   const fonts = {
@@ -22,19 +23,17 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   await (FontLoader('MaterialIcons')..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
 
   if (goldenFileComparator case final LocalFileComparator base) {
-    goldenFileComparator = _TolerantComparator(base.basedir.resolve('golden_test.dart'));
+    goldenFileComparator = Platform.isLinux || autoUpdateGoldenFiles ? base : _SkipComparator(base.basedir.resolve('golden_test.dart'));
   }
   await testMain();
 }
 
-class _TolerantComparator extends LocalFileComparator {
-  _TolerantComparator(super.testFile);
+class _SkipComparator extends LocalFileComparator {
+  _SkipComparator(super.testFile);
 
-  // shortcut: 0.5 % pixel tolerance for cross-OS font rendering; drop it if goldens move to one CI image.
   @override
   Future<bool> compare(Uint8List imageBytes, Uri golden) async {
-    final result = await GoldenFileComparator.compareLists(imageBytes, await getGoldenBytes(golden));
-    if (result.passed || result.diffPercent <= 0.005) return true;
-    throw FlutterError(await generateFailureOutput(result, golden, basedir));
+    debugPrint('Golden $golden not compared: goldens are checked on Linux (CI).');
+    return true;
   }
 }
