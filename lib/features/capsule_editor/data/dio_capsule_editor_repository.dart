@@ -12,11 +12,17 @@ CapsuleDraft draftFromJson(Map<String, dynamic> j) => CapsuleDraft(
       customLabel: j['customLabel'] as String?,
       message: j['message'] as String?,
       coverUrl: j['coverUrl'] as String?,
+      openingDate: switch (j['openingDate']) {
+        final String d => DateTime.parse(d),
+        _ => null,
+      },
       recipient: switch (j['recipient']) {
         {'isSelf': final bool isSelf, 'name': final String name, 'email': final String email} => Recipient(isSelf: isSelf, name: name, email: email),
         _ => null,
       },
     );
+
+String dateOnly(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 /// Empty text is stored as null so a Draft may stay incomplete.
 Map<String, Object?> draftToJson(DraftInput i) {
@@ -26,6 +32,7 @@ Map<String, Object?> draftToJson(DraftInput i) {
     'category': i.category?.name,
     'customLabel': i.category == Category.other ? orNull(i.customLabel) : null,
     'message': ?i.message,
+    'openingDate': i.openingDate == null ? null : dateOnly(i.openingDate!),
   };
 }
 
@@ -62,6 +69,9 @@ class DioCapsuleEditorRepository implements CapsuleEditorRepository {
         final body = input.isSelf ? {'isSelf': true} : {'recipientName': input.name, 'recipientEmail': input.email};
         return draftFromJson((await _dio.post<Map<String, dynamic>>('/capsules/$id/recipient', data: body)).data!);
       });
+
+  @override
+  Future<void> seal(String id) => _call(() => _dio.post<void>('/capsules/$id/seal'));
 
   @override
   Future<CapsuleDraft> uploadCover(String id, PickedImage image, {void Function(double)? onProgress}) => _call(() async {

@@ -41,6 +41,17 @@ class DraftController extends AsyncNotifier<CapsuleDraft?> {
     }
   }
 
+  Future<Object?> seal() async {
+    final repo = ref.read(capsuleEditorRepositoryProvider);
+    try {
+      await repo.seal(state.value!.id);
+      state = AsyncData(await repo.fetch(state.value!.id));
+      return null;
+    } catch (e) {
+      return e;
+    }
+  }
+
   Future<Object?> uploadCover(PickedImage image, void Function(double) onProgress) async {
     try {
       state = AsyncData(await ref.read(capsuleEditorRepositoryProvider).uploadCover(state.value!.id, image, onProgress: onProgress));

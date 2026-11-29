@@ -33,7 +33,7 @@ class FakeDrafts implements CapsuleEditorRepository {
       throw e;
     }
     saved.add(input);
-    return stored = CapsuleDraft(id: 'c1', status: 'draft', title: input.title, category: input.category, customLabel: input.customLabel, message: input.message, recipient: stored.recipient);
+    return stored = CapsuleDraft(id: 'c1', status: 'draft', title: input.title, category: input.category, customLabel: input.customLabel, message: input.message, openingDate: input.openingDate, recipient: stored.recipient);
   }
 
   @override
@@ -53,6 +53,16 @@ class FakeDrafts implements CapsuleEditorRepository {
     if (recipientError != null) throw recipientError!;
     recipientCalls.add(input.isSelf ? 'self' : '${input.name}|${input.email}');
     return stored = stored.copyWith(recipient: Recipient(isSelf: input.isSelf, name: input.name ?? 'Rina', email: input.email ?? 'rina@example.com'));
+  }
+
+  var sealCalls = 0;
+  Object? sealError;
+
+  @override
+  Future<void> seal(String id) async {
+    if (sealError != null) throw sealError!;
+    sealCalls++;
+    stored = CapsuleDraft(id: id, status: 'sealed', title: stored.title, openingDate: stored.openingDate, recipient: stored.recipient);
   }
 
   final covers = <String>[];
@@ -292,6 +302,68 @@ void main() {
       await start(tester, '/capsules/c1/edit');
       await addCover(tester);
       expect(find.text('Not JPG, PNG or WebP'), findsOneWidget);
+    });
+  });
+
+  group('Seal', () {
+    Future<void> tapSeal(WidgetTester tester) async {
+      await tester.tap(find.widgetWithText(FilledButton, 'Seal capsule'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Seal to someone else: the dialog warns about no contact; cancel keeps the Draft', (tester) async {
+      drafts.stored = drafts.stored.copyWith(recipient: const Recipient(isSelf: false, name: 'Sam', email: 'sam@example.com'));
+      await start(tester, '/capsules/c1/edit');
+      await tapSeal(tester);
+      expect(find.textContaining("TimeCapsule won't contact sam@example.com. Make sure they know."), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.pumpAndSettle();
+      expect(drafts.sealCalls, 0);
+    });
+
+    testWidgets('Missing fields: the editor marks each one', (tester) async {
+      drafts.sealError = const ValidationError('MISSING_FIELDS', ['cover', 'message']);
+      await start(tester, '/capsules/c1/edit');
+      await tapSeal(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Seal'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(field('Message')).decoration!.errorText, 'Required to seal.');
+      expect(find.text('Add a cover to seal.'), findsOneWidget);
+    });
+
+    testWidgets('A sealed Capsule offers no edit controls', (tester) async {
+      drafts.stored = drafts.stored.copyWith(recipient: const Recipient(isSelf: true, name: 'Rina', email: 'rina@example.com'));
+      await start(tester, '/capsules/c1/edit');
+      await tapSeal(tester);
+      expect(find.textContaining("won't contact"), findsNothing);
+      await tester.tap(find.widgetWithText(FilledButton, 'Seal'));
+      await tester.pumpAndSettle();
+      expect(drafts.sealCalls, 1);
+      expect(find.textContaining('This capsule is sealed'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Save draft'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+    });
+
+    testWidgets('Stale tab: saving a sealed Capsule shows the approved text and drops edits', (tester) async {
+      drafts.failNextSave = const NotDraftError();
+      await start(tester, '/capsules/c1/edit');
+      await tester.enterText(field('Title'), 'Late edit');
+      await tester.tap(find.widgetWithText(FilledButton, 'Save draft'));
+      await tester.pumpAndSettle();
+      expect(find.text("This capsule is already sealed and can't be changed."), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+    });
+
+    testWidgets('Opening date picker starts tomorrow and is saved with the Draft', (tester) async {
+      await start(tester, '/capsules/c1/edit');
+      await tester.tap(find.widgetWithText(TextButton, 'Choose opening date'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Save draft'));
+      await tester.pumpAndSettle();
+      final now = DateTime.now();
+      expect(drafts.saved.last.openingDate, DateTime(now.year, now.month, now.day + 1));
     });
   });
 }

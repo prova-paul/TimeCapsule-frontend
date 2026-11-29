@@ -63,6 +63,8 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
   late String? _coverUrl = widget.initial?.coverUrl;
   double? _uploadProgress;
   String? _coverError;
+  late DateTime? _openingDate = widget.initial?.openingDate;
+  late var _sealed = widget.initial?.isSealed ?? false;
   Object? _error;
 
   Recipient? get _initialOther => widget.initial?.recipient?.isSelf == false ? widget.initial!.recipient : null;
@@ -80,10 +82,11 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
 
   DraftController get _controller => ref.read(draftControllerProvider(widget.id).notifier);
 
-  Future<void> _save() async {
+  /// True when everything was saved.
+  Future<bool> _save() async {
     setState(() => _saving = true);
     var error = await _controller.save(
-      DraftInput(title: _title.text, category: _category, customLabel: _label.text, message: _message.text),
+      DraftInput(title: _title.text, category: _category, customLabel: _label.text, message: _message.text, openingDate: _openingDate),
     );
     // A half-filled Recipient keeps the rest of the Draft and stays unsaved, with inline errors.
     final name = _recipientName.text.trim(), email = _recipientEmail.text.trim();
@@ -102,11 +105,12 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
         error = null;
       }
     }
-    if (!mounted) return;
+    if (!mounted) return false;
     setState(() {
       _saving = false;
       _error = error;
       _recipientErrors = recipientErrors;
+      _sealed = _sealed || error is NotDraftError; // stale tab: unsaved edits are dropped
     });
     final saved = ref.read(draftControllerProvider(widget.id)).value;
     if (error == null && _draftId == null && saved != null) {
@@ -114,6 +118,39 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
       // From now on the URL names the saved Draft; reloads open it.
       context.replace('/capsules/${saved.id}/edit');
     }
+    return error == null && recipientErrors.isEmpty;
+  }
+
+  Future<void> _seal() async {
+    if (!await _save() || !mounted) return;
+    final other = _recipient == _RecipientChoice.someoneElse ? _recipientEmail.text.trim().toLowerCase() : null;
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Seal this capsule?',
+      message: "You won't be able to change it after sealing.${other == null ? '' : "\n\nTimeCapsule won't contact $other. Make sure they know."}",
+      confirmLabel: 'Seal',
+    );
+    if (!confirmed || !mounted) return;
+    final error = await _controller.seal();
+    if (!mounted) return;
+    setState(() {
+      _error = error;
+      _sealed = error == null || error is NotDraftError;
+    });
+  }
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final first = today.add(const Duration(days: 1));
+    // The server checks again against "today" in the Home Time Zone.
+    final date = await showDatePicker(
+      context: context,
+      firstDate: first,
+      lastDate: DateTime(today.year + 10, today.month, today.day),
+      initialDate: _openingDate != null && !_openingDate!.isBefore(first) ? _openingDate! : first,
+    );
+    if (date != null) setState(() => _openingDate = date);
   }
 
   Future<void> _pickCover() async {
@@ -151,9 +188,28 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
   }
 
   String? _fieldError(String field, String limitText) => switch (_error) {
+        ValidationError(code: 'MISSING_FIELDS', :final fields) when fields.contains(field) => 'Required to seal.',
+        ValidationError(code: 'INVALID_OPENING_DATE') when field == 'openingDate' => 'Choose a date from tomorrow up to 10 years ahead.',
+        ValidationError(code: 'MISSING_FIELDS' || 'INVALID_OPENING_DATE') => null,
         ValidationError(:final fields) when fields.contains(field) => limitText,
         _ => null,
       };
+
+  Widget _sealedView(TextTheme text) {
+    final draft = ref.watch(draftControllerProvider(widget.id)).value;
+    final date = draft?.openingDate ?? _openingDate;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.lg,
+      children: [
+        Semantics(header: true, child: Text(draft?.title ?? _title.text, style: text.headlineMedium)),
+        if (_error is NotDraftError) Semantics(liveRegion: true, child: Text(messageFor(_error!))),
+        Text(date == null ? 'This capsule is sealed.' : 'This capsule is sealed. It opens on ${MaterialLocalizations.of(context).formatMediumDate(date)}.'),
+        // shortcut: Capsule Details (#16) replaces this view once it exists.
+        Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => context.go('/'), child: const Text('Done'))),
+      ],
+    );
+  }
 
   Widget _counted(TextEditingController c, String label, int max, String field, {int? minLines}) => ValueListenableBuilder(
         valueListenable: c,
@@ -175,6 +231,13 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final error = _error;
+    final missing = error is ValidationError && error.code == 'MISSING_FIELDS' ? error.fields : const <String>[];
+    if (_sealed) {
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: AppSizes.readingWidth), child: _sealedView(text))),
+      );
+    }
     return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpacing.lg),
       child: Center(
@@ -195,7 +258,8 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
                 ),
               ),
               if (_uploadProgress case final p?) LinearProgressIndicator(value: p),
-              if (_coverError case final e?) Semantics(liveRegion: true, child: Text(e, style: text.bodyMedium!.copyWith(color: AppColors.error))),
+              if (_coverError ?? (missing.contains('cover') ? 'Add a cover to seal.' : null) case final e?)
+                Semantics(liveRegion: true, child: Text(e, style: text.bodyMedium!.copyWith(color: AppColors.error))),
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton(
@@ -221,8 +285,19 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
                     ChoiceChip(label: Text(c.label), selected: _category == c, onSelected: (on) => setState(() => _category = on ? c : null)),
                 ],
               ),
+              if (missing.contains('category')) Text('Choose a category to seal.', style: text.labelMedium!.copyWith(color: AppColors.error)),
               if (_category == Category.other) _counted(_label, 'Custom label', Limits.customLabel, 'customLabel'),
               _counted(_message, 'Message', Limits.message, 'message', minLines: 8),
+              Text('Opening date', style: text.labelMedium),
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.sm,
+                children: [
+                  if (_openingDate case final d?) Text(MaterialLocalizations.of(context).formatMediumDate(d), style: text.bodyLarge),
+                  TextButton(onPressed: _pickDate, child: Text(_openingDate == null ? 'Choose opening date' : 'Change date')),
+                ],
+              ),
+              if (_fieldError('openingDate', '') case final e?) Text(e, style: text.labelMedium!.copyWith(color: AppColors.error)),
               Text('Recipient', style: text.labelMedium),
               Wrap(
                 spacing: AppSpacing.sm,
@@ -235,6 +310,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
                     ChoiceChip(label: Text(label), selected: _recipient == choice, onSelected: (_) => setState(() => _recipient = choice)),
                 ],
               ),
+              if (missing.contains('recipient')) Text('Choose a recipient to seal.', style: text.labelMedium!.copyWith(color: AppColors.error)),
               if (_recipient == _RecipientChoice.someoneElse) ...[
                 TextField(
                   controller: _recipientName,
@@ -252,6 +328,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
                 runSpacing: AppSpacing.sm,
                 children: [
                   FilledButton(onPressed: _saving ? null : _save, child: const Text('Save draft')),
+                  if (_draftId != null) FilledButton(style: AppButtonStyles.secondary, onPressed: _saving ? null : _seal, child: const Text('Seal capsule')),
                   if (_draftId != null) TextButton(onPressed: _delete, child: const Text('Delete draft')),
                 ],
               ),

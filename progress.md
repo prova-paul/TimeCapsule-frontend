@@ -11,6 +11,7 @@
 | #9 Draft: title, Category, Message and delete | Built | 7 added: counter at 64/80, create with Category, Other shows Custom Label, server limit on the title field, offline banner keeps text + Retry, delete only after confirm, not-yours shows "Capsule not found" | Editor at `/capsules/new` and `/capsules/:id/edit`; "New capsule" on Profile settings until the Timeline (#14) |
 | #10 Draft Recipient | Built | 5 added: no Recipient sends nothing, add later, half-filled keeps the Draft with an inline email error, own-email text, Myself then clear | Recipient chips (Not yet / Myself / Someone else) in the editor |
 | #11 Draft cover image | Built | 5 added: placeholder then 16:9 cover after upload, wrong type and > 10 MB refused before upload, server reason shown | Browser file chooser via `package:web` (no new dependency), upload with progress, cover shown from the pre-signed URL |
+| #12 Seal a Capsule | Built | 5 added: no-contact warning (and none for Myself), MISSING_FIELDS marks fields, sealed view has no edit controls, stale tab shows the approved text, date picker from tomorrow saved with the Draft | Opening date picker (tomorrow – 10 years), Seal with confirmation; sealed view is a stand-in until Capsule Details (#16) |
 
 ## Pending
 - Reduced motion: no animated transition exists yet; the first animated screen (#14/#16) must read `MediaQuery.disableAnimations` and skip motion.

@@ -38,7 +38,17 @@ class RecipientInput {
 const _keep = Object();
 
 class CapsuleDraft {
-  const CapsuleDraft({required this.id, required this.status, this.title, this.category, this.customLabel, this.message, this.recipient, this.coverUrl});
+  const CapsuleDraft({
+    required this.id,
+    required this.status,
+    this.title,
+    this.category,
+    this.customLabel,
+    this.message,
+    this.recipient,
+    this.coverUrl,
+    this.openingDate,
+  });
 
   final String id;
   final String status;
@@ -51,6 +61,11 @@ class CapsuleDraft {
   /// 1-hour pre-signed URL.
   final String? coverUrl;
 
+  /// A calendar date, no time.
+  final DateTime? openingDate;
+
+  bool get isSealed => status == 'sealed';
+
   CapsuleDraft copyWith({Object? recipient = _keep, Object? coverUrl = _keep}) => CapsuleDraft(
         id: id,
         status: status,
@@ -60,17 +75,19 @@ class CapsuleDraft {
         message: message,
         recipient: identical(recipient, _keep) ? this.recipient : recipient as Recipient?,
         coverUrl: identical(coverUrl, _keep) ? this.coverUrl : coverUrl as String?,
+        openingDate: openingDate,
       );
 }
 
 /// What the editor sends: the client-writable fields only.
 class DraftInput {
-  const DraftInput({this.title, this.category, this.customLabel, this.message});
+  const DraftInput({this.title, this.category, this.customLabel, this.message, this.openingDate});
 
   final String? title;
   final Category? category;
   final String? customLabel;
   final String? message;
+  final DateTime? openingDate;
 }
 
 /// Failures are thrown as `AppError`.
@@ -84,6 +101,9 @@ abstract interface class CapsuleEditorRepository {
 
   Future<CapsuleDraft> setRecipient(String id, RecipientInput input);
   Future<CapsuleDraft> clearRecipient(String id);
+
+  /// Seals a complete Draft for good; MISSING_FIELDS, INVALID_OPENING_DATE or NOT_DRAFT otherwise.
+  Future<void> seal(String id);
 
   /// Adds or replaces the cover; [onProgress] gets 0–1.
   Future<CapsuleDraft> uploadCover(String id, PickedImage image, {void Function(double)? onProgress});
