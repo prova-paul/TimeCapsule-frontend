@@ -16,12 +16,33 @@ class DioProfileRepository implements ProfileRepository {
   final Dio _dio;
   final void Function(Object, StackTrace)? report;
 
-  @override
-  Future<Profile> fetch() async {
+  Future<T> _call<T>(Future<T> Function() request) async {
     try {
-      return profileFromJson((await _dio.get<Map<String, dynamic>>('/profile')).data!);
+      return await request();
     } catch (e, st) {
       throw appErrorFrom(e, stack: st, report: report);
     }
   }
+
+  @override
+  Future<Profile> fetch() => _call(() async => profileFromJson((await _dio.get<Map<String, dynamic>>('/profile')).data!));
+
+  @override
+  Future<Profile> update({String? fullName, bool? remindersEnabled, String? homeTimeZone}) => _call(() async {
+        final res = await _dio.patch<Map<String, dynamic>>('/profile', data: {
+          'fullName': ?fullName,
+          'remindersEnabled': ?remindersEnabled,
+          'homeTimeZone': ?homeTimeZone,
+        });
+        return profileFromJson(res.data!);
+      });
+
+  @override
+  Future<String> changePassword(String currentPassword, String newPassword) => _call(() async {
+        final res = await _dio.post<Map<String, dynamic>>('/auth/password', data: {'currentPassword': currentPassword, 'newPassword': newPassword});
+        return res.data!['accessToken'] as String;
+      });
+
+  @override
+  Future<List<String>> timeZones() => _call(() async => [...(await _dio.get<List<dynamic>>('/time-zones')).data!.cast<String>()]);
 }

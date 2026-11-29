@@ -7,6 +7,15 @@ class Profile {
   final bool remindersEnabled;
 }
 
+/// Failures are thrown as `AppError`.
 abstract interface class ProfileRepository {
   Future<Profile> fetch();
+
+  /// Email is not editable in the MVP.
+  Future<Profile> update({String? fullName, bool? remindersEnabled, String? homeTimeZone});
+
+  /// Ends every other session; returns this device's new access token.
+  Future<String> changePassword(String currentPassword, String newPassword);
+
+  Future<List<String>> timeZones();
 }

@@ -57,6 +57,15 @@ class FakeSessionApi implements SessionApi {
 class FakeProfiles implements ProfileRepository {
   @override
   Future<Profile> fetch() async => const Profile(fullName: 'Rina Das', email: 'rina@example.com', homeTimeZone: 'Asia/Dhaka', remindersEnabled: true);
+
+  @override
+  Future<Profile> update({String? fullName, bool? remindersEnabled, String? homeTimeZone}) => fetch();
+
+  @override
+  Future<String> changePassword(String currentPassword, String newPassword) async => 'access';
+
+  @override
+  Future<List<String>> timeZones() async => const ['Asia/Dhaka', 'UTC'];
 }
 
 void main() {

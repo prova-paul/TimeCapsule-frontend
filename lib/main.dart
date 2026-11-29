@@ -6,6 +6,7 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 import 'core/reporting/error_reporter.dart';
 import 'core/routing/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'features/profile/presentation/time_zone_prompt.dart';
 
 void main() {
   usePathUrlStrategy(); // emailed links like /verify?token=… must open their screen
@@ -21,6 +22,11 @@ class TimeCapsuleApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return MaterialApp.router(title: 'TimeCapsule', theme: buildAppTheme(), routerConfig: ref.watch(routerProvider));
+    return MaterialApp.router(
+      title: 'TimeCapsule',
+      theme: buildAppTheme(),
+      routerConfig: ref.watch(routerProvider),
+      builder: (context, child) => TimeZonePrompt(child: child!),
+    );
   }
 }
