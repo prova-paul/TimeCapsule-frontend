@@ -1,0 +1,36 @@
+# Frontend (Flutter web)
+
+> Requirements: `../docs/implementation-spec.md`. Vocabulary: `../GLOSSARY.md`. API contract: `../backend/openapi.json`.
+
+## Architecture
+
+- Four layers (TPRD §3): widgets → Riverpod controllers → repositories → models. Widgets never call the API; no use-case layer.
+- Repositories are plain classes using `dio` against the API; tests override their provider with a fake that `implements` the class (ADR-0004).
+- Layout: `lib/core/` (theme, widgets, routing, errors, time, reporting, models used by 2+ features) and `lib/features/<module>/{presentation,controllers,data,models}`. A feature imports only `core/`, never another feature.
+- Errors: repositories turn API errors into one sealed `AppError`, mapped **by code only** (ADR-0010); screens show the texts in spec › Error mapping.
+- Auth: access token in memory only; the refresh token is an `HttpOnly` cookie the app never reads (ADR-0007). On 401, refresh once, else go to Log in.
+- Only the public API base URL reaches the build (`--dart-define=API_BASE_URL`). CSP in `web/_headers` allows only the app, API and R2 hosts.
+- One Riverpod notifier style throughout, chosen in ticket #1 (O-4).
+
+## Commands
+
+```bash
+flutter analyze
+flutter test
+flutter build web --release --no-web-resources-cdn --dart-define=API_BASE_URL=<url>
+cd e2e && npm test        # Playwright against the build, via Cloudflare's local emulator
+```
+
+## Testing: strict TDD, one ticket at a time
+
+1. Work on **one ticket** at a time, in blocker order.
+2. For each small behaviour in that ticket:
+   1. **Write the test first**, at a seam agreed for this ticket.
+   2. **Run it and confirm it fails**, for the expected reason.
+   3. Write only enough code to make it pass, then run it again.
+   4. If a test that should fail passes at once, prove it can fail (break the input once), then restore it.
+3. Write **only the tests this ticket needs** (its acceptance scenarios). Never create test files for later tickets.
+4. Fix every failure before the part counts as done. No separate testing phase; refactor at `/code-review`.
+5. After each part, update `progress.md`: what was built, which tests were added, pass/fail, blockers.
+
+Test types, used only when the ticket needs them: widget and controller tests with fake repositories (ADR-0004); Playwright on the web build for user-visible flows.
