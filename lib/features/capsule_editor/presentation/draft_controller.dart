@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/files/image_picker.dart';
 import '../domain/capsule_draft.dart';
 import '../providers.dart';
 
@@ -34,6 +35,15 @@ class DraftController extends AsyncNotifier<CapsuleDraft?> {
       } else if (draft.recipient != null) {
         state = AsyncData(await repo.clearRecipient(draft.id));
       }
+      return null;
+    } catch (e) {
+      return e;
+    }
+  }
+
+  Future<Object?> uploadCover(PickedImage image, void Function(double) onProgress) async {
+    try {
+      state = AsyncData(await ref.read(capsuleEditorRepositoryProvider).uploadCover(state.value!.id, image, onProgress: onProgress));
       return null;
     } catch (e) {
       return e;

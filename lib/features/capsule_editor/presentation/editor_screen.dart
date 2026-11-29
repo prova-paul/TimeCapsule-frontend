@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/errors/app_error.dart';
+import '../../../core/files/image_picker.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/capsule_card.dart';
 import '../../../core/widgets/character_counter.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../domain/capsule_draft.dart';
@@ -58,6 +60,9 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
     _ => _RecipientChoice.someoneElse,
   };
   Map<String, String> _recipientErrors = const {};
+  late String? _coverUrl = widget.initial?.coverUrl;
+  double? _uploadProgress;
+  String? _coverError;
   Object? _error;
 
   Recipient? get _initialOther => widget.initial?.recipient?.isSelf == false ? widget.initial!.recipient : null;
@@ -111,6 +116,25 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
     }
   }
 
+  Future<void> _pickCover() async {
+    final image = await ref.read(imagePickerProvider)();
+    if (image == null || !mounted) return;
+    if (imageRejection(image) case final rejected?) return setState(() => _coverError = messageFor(rejected));
+    if (_draftId == null) await _save(); // a cover needs a saved Draft
+    if (_draftId == null || !mounted) return;
+    setState(() {
+      _uploadProgress = 0;
+      _coverError = null;
+    });
+    final error = await _controller.uploadCover(image, (p) => mounted ? setState(() => _uploadProgress = p) : null);
+    if (!mounted) return;
+    setState(() {
+      _uploadProgress = null;
+      _coverError = error == null ? null : messageFor(error);
+      if (error == null) _coverUrl = ref.read(draftControllerProvider(widget.id)).value?.coverUrl;
+    });
+  }
+
   Future<void> _delete() async {
     final confirmed = await showConfirmDialog(
       context,
@@ -161,6 +185,24 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
             spacing: AppSpacing.lg,
             children: [
               Semantics(header: true, child: Text(_draftId == null ? 'New capsule' : 'Edit draft', style: text.headlineMedium)),
+              ClipRRect(
+                borderRadius: const BorderRadius.all(Radius.circular(AppRadius.card)),
+                child: AspectRatio(
+                  aspectRatio: AppSizes.coverAspect,
+                  child: _coverUrl == null
+                      ? const CoverPlaceholder()
+                      : Image.network(_coverUrl!, fit: BoxFit.cover, semanticLabel: 'Cover image', errorBuilder: (_, _, _) => const CoverPlaceholder()),
+                ),
+              ),
+              if (_uploadProgress case final p?) LinearProgressIndicator(value: p),
+              if (_coverError case final e?) Semantics(liveRegion: true, child: Text(e, style: text.bodyMedium!.copyWith(color: AppColors.error))),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: _uploadProgress == null ? _pickCover : null,
+                  child: Text(_coverUrl == null ? 'Add cover' : 'Replace cover'),
+                ),
+              ),
               if (error is OfflineError)
                 MaterialBanner(
                   backgroundColor: AppColors.warningContainer,

@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:time_capsule/core/api/session.dart';
+import 'dart:typed_data';
+
 import 'package:time_capsule/core/errors/app_error.dart';
+import 'package:time_capsule/core/files/image_picker.dart';
+import 'package:time_capsule/core/widgets/capsule_card.dart';
 import 'package:time_capsule/core/routing/app_router.dart';
 import 'package:time_capsule/features/capsule_editor/domain/capsule_draft.dart';
 import 'package:time_capsule/features/capsule_editor/providers.dart';
@@ -51,6 +55,17 @@ class FakeDrafts implements CapsuleEditorRepository {
     return stored = stored.copyWith(recipient: Recipient(isSelf: input.isSelf, name: input.name ?? 'Rina', email: input.email ?? 'rina@example.com'));
   }
 
+  final covers = <String>[];
+  Object? coverError;
+
+  @override
+  Future<CapsuleDraft> uploadCover(String id, PickedImage image, {void Function(double)? onProgress}) async {
+    if (coverError != null) throw coverError!;
+    onProgress?.call(1);
+    covers.add(image.name);
+    return stored = stored.copyWith(coverUrl: 'https://r2.test/covers/$id/cover.png');
+  }
+
   @override
   Future<CapsuleDraft> clearRecipient(String id) async {
     recipientCalls.add('clear');
@@ -82,6 +97,7 @@ class FakeProfiles implements ProfileRepository {
 
 void main() {
   late FakeDrafts drafts;
+  PickedImage? picked;
 
   Future<void> start(WidgetTester tester, String location) async {
     tester.view.physicalSize = const Size(1280, 2000);
@@ -92,6 +108,7 @@ void main() {
         sessionApiProvider.overrideWithValue(SignedIn()),
         profileRepositoryProvider.overrideWithValue(FakeProfiles()),
         capsuleEditorRepositoryProvider.overrideWithValue(drafts),
+        imagePickerProvider.overrideWithValue(() async => picked),
         initialLocationProvider.overrideWithValue(location),
       ],
       child: const TimeCapsuleApp(),
@@ -233,6 +250,48 @@ void main() {
       await tester.tap(find.widgetWithText(ChoiceChip, 'Not yet'));
       await save(tester);
       expect(drafts.recipientCalls, ['self', 'clear']);
+    });
+  });
+
+  group('Cover', () {
+    PickedImage image(String mime, int size) => PickedImage(name: 'cover', bytes: Uint8List(size), mimeType: mime);
+
+    Future<void> addCover(WidgetTester tester) async {
+      await tester.tap(find.widgetWithText(TextButton, 'Add cover'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('A Draft without a cover shows the placeholder; adding one shows it 16:9', (tester) async {
+      picked = image('image/png', 1000);
+      await start(tester, '/capsules/c1/edit');
+      expect(find.byType(CoverPlaceholder), findsOneWidget);
+      await addCover(tester);
+      expect(drafts.covers, ['cover']);
+      final img = tester.widget<Image>(find.byType(Image));
+      expect((img.image as NetworkImage).url, 'https://r2.test/covers/c1/cover.png');
+      expect(img.fit, BoxFit.cover);
+      expect(find.widgetWithText(TextButton, 'Replace cover'), findsOneWidget);
+    });
+
+    for (final (name, file, text) in [
+      ('wrong type', ('image/gif', 1000), 'Not JPG, PNG or WebP'),
+      ('too large', ('image/jpeg', 10 * 1024 * 1024 + 1), 'Larger than 10 MB'),
+    ]) {
+      testWidgets('Rejected before upload: $name', (tester) async {
+        picked = image(file.$1, file.$2);
+        await start(tester, '/capsules/c1/edit');
+        await addCover(tester);
+        expect(find.text(text), findsOneWidget);
+        expect(drafts.covers, isEmpty);
+      });
+    }
+
+    testWidgets('The server reason is shown too', (tester) async {
+      picked = image('image/png', 1000);
+      drafts.coverError = const FileRejectedError(FileRejectReason.wrongType);
+      await start(tester, '/capsules/c1/edit');
+      await addCover(tester);
+      expect(find.text('Not JPG, PNG or WebP'), findsOneWidget);
     });
   });
 }

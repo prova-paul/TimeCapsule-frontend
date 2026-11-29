@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../../core/errors/app_error.dart';
+import '../../../core/files/image_picker.dart';
 import '../domain/capsule_draft.dart';
 
 CapsuleDraft draftFromJson(Map<String, dynamic> j) => CapsuleDraft(
@@ -10,6 +11,7 @@ CapsuleDraft draftFromJson(Map<String, dynamic> j) => CapsuleDraft(
       category: Category.values.asNameMap()[j['category']],
       customLabel: j['customLabel'] as String?,
       message: j['message'] as String?,
+      coverUrl: j['coverUrl'] as String?,
       recipient: switch (j['recipient']) {
         {'isSelf': final bool isSelf, 'name': final String name, 'email': final String email} => Recipient(isSelf: isSelf, name: name, email: email),
         _ => null,
@@ -59,6 +61,17 @@ class DioCapsuleEditorRepository implements CapsuleEditorRepository {
   Future<CapsuleDraft> setRecipient(String id, RecipientInput input) => _call(() async {
         final body = input.isSelf ? {'isSelf': true} : {'recipientName': input.name, 'recipientEmail': input.email};
         return draftFromJson((await _dio.post<Map<String, dynamic>>('/capsules/$id/recipient', data: body)).data!);
+      });
+
+  @override
+  Future<CapsuleDraft> uploadCover(String id, PickedImage image, {void Function(double)? onProgress}) => _call(() async {
+        final form = FormData.fromMap({'file': MultipartFile.fromBytes(image.bytes, filename: image.name, contentType: DioMediaType.parse(image.mimeType))});
+        final res = await _dio.put<Map<String, dynamic>>(
+          '/capsules/$id/cover',
+          data: form,
+          onSendProgress: (sent, total) => onProgress?.call(total > 0 ? sent / total : 0),
+        );
+        return draftFromJson(res.data!);
       });
 
   @override

@@ -1,3 +1,5 @@
+import '../../../core/files/image_picker.dart';
+
 enum Category {
   personal('Personal'),
   celebration('Celebration'),
@@ -36,7 +38,7 @@ class RecipientInput {
 const _keep = Object();
 
 class CapsuleDraft {
-  const CapsuleDraft({required this.id, required this.status, this.title, this.category, this.customLabel, this.message, this.recipient});
+  const CapsuleDraft({required this.id, required this.status, this.title, this.category, this.customLabel, this.message, this.recipient, this.coverUrl});
 
   final String id;
   final String status;
@@ -46,7 +48,10 @@ class CapsuleDraft {
   final String? message;
   final Recipient? recipient;
 
-  CapsuleDraft copyWith({Object? recipient = _keep}) => CapsuleDraft(
+  /// 1-hour pre-signed URL.
+  final String? coverUrl;
+
+  CapsuleDraft copyWith({Object? recipient = _keep, Object? coverUrl = _keep}) => CapsuleDraft(
         id: id,
         status: status,
         title: title,
@@ -54,6 +59,7 @@ class CapsuleDraft {
         customLabel: customLabel,
         message: message,
         recipient: identical(recipient, _keep) ? this.recipient : recipient as Recipient?,
+        coverUrl: identical(coverUrl, _keep) ? this.coverUrl : coverUrl as String?,
       );
 }
 
@@ -78,4 +84,7 @@ abstract interface class CapsuleEditorRepository {
 
   Future<CapsuleDraft> setRecipient(String id, RecipientInput input);
   Future<CapsuleDraft> clearRecipient(String id);
+
+  /// Adds or replaces the cover; [onProgress] gets 0–1.
+  Future<CapsuleDraft> uploadCover(String id, PickedImage image, {void Function(double)? onProgress});
 }
