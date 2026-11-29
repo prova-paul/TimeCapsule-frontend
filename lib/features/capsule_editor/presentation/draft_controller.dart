@@ -24,6 +24,22 @@ class DraftController extends AsyncNotifier<CapsuleDraft?> {
     }
   }
 
+  /// null = no Recipient yet.
+  Future<Object?> saveRecipient(RecipientInput? input) async {
+    final repo = ref.read(capsuleEditorRepositoryProvider);
+    final draft = state.value!;
+    try {
+      if (input != null) {
+        state = AsyncData(await repo.setRecipient(draft.id, input));
+      } else if (draft.recipient != null) {
+        state = AsyncData(await repo.clearRecipient(draft.id));
+      }
+      return null;
+    } catch (e) {
+      return e;
+    }
+  }
+
   Future<Object?> delete() async {
     try {
       await ref.read(capsuleEditorRepositoryProvider).delete(state.value!.id);

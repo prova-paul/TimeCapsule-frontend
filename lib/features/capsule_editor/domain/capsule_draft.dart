@@ -15,8 +15,28 @@ abstract final class Limits {
   static const message = 10000;
 }
 
+class Recipient {
+  const Recipient({required this.isSelf, required this.name, required this.email});
+
+  final bool isSelf;
+  final String name;
+  final String email;
+}
+
+/// Myself, or Someone else with a name and email.
+class RecipientInput {
+  const RecipientInput.self() : isSelf = true, name = null, email = null;
+  const RecipientInput.someoneElse(String this.name, String this.email) : isSelf = false;
+
+  final bool isSelf;
+  final String? name;
+  final String? email;
+}
+
+const _keep = Object();
+
 class CapsuleDraft {
-  const CapsuleDraft({required this.id, required this.status, this.title, this.category, this.customLabel, this.message});
+  const CapsuleDraft({required this.id, required this.status, this.title, this.category, this.customLabel, this.message, this.recipient});
 
   final String id;
   final String status;
@@ -24,6 +44,17 @@ class CapsuleDraft {
   final Category? category;
   final String? customLabel;
   final String? message;
+  final Recipient? recipient;
+
+  CapsuleDraft copyWith({Object? recipient = _keep}) => CapsuleDraft(
+        id: id,
+        status: status,
+        title: title,
+        category: category,
+        customLabel: customLabel,
+        message: message,
+        recipient: identical(recipient, _keep) ? this.recipient : recipient as Recipient?,
+      );
 }
 
 /// What the editor sends: the client-writable fields only.
@@ -44,4 +75,7 @@ abstract interface class CapsuleEditorRepository {
 
   /// Drafts only.
   Future<void> delete(String id);
+
+  Future<CapsuleDraft> setRecipient(String id, RecipientInput input);
+  Future<CapsuleDraft> clearRecipient(String id);
 }

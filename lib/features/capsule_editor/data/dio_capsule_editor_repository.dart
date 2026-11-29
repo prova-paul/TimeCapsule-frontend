@@ -10,6 +10,10 @@ CapsuleDraft draftFromJson(Map<String, dynamic> j) => CapsuleDraft(
       category: Category.values.asNameMap()[j['category']],
       customLabel: j['customLabel'] as String?,
       message: j['message'] as String?,
+      recipient: switch (j['recipient']) {
+        {'isSelf': final bool isSelf, 'name': final String name, 'email': final String email} => Recipient(isSelf: isSelf, name: name, email: email),
+        _ => null,
+      },
     );
 
 /// Empty text is stored as null so a Draft may stay incomplete.
@@ -50,4 +54,16 @@ class DioCapsuleEditorRepository implements CapsuleEditorRepository {
 
   @override
   Future<void> delete(String id) => _call(() => _dio.delete<void>('/capsules/$id'));
+
+  @override
+  Future<CapsuleDraft> setRecipient(String id, RecipientInput input) => _call(() async {
+        final body = input.isSelf ? {'isSelf': true} : {'recipientName': input.name, 'recipientEmail': input.email};
+        return draftFromJson((await _dio.post<Map<String, dynamic>>('/capsules/$id/recipient', data: body)).data!);
+      });
+
+  @override
+  Future<CapsuleDraft> clearRecipient(String id) => _call(() async {
+        await _dio.delete<void>('/capsules/$id/recipient');
+        return fetch(id);
+      });
 }

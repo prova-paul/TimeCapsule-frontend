@@ -29,7 +29,7 @@ class FakeDrafts implements CapsuleEditorRepository {
       throw e;
     }
     saved.add(input);
-    return stored = CapsuleDraft(id: 'c1', status: 'draft', title: input.title, category: input.category, customLabel: input.customLabel, message: input.message);
+    return stored = CapsuleDraft(id: 'c1', status: 'draft', title: input.title, category: input.category, customLabel: input.customLabel, message: input.message, recipient: stored.recipient);
   }
 
   @override
@@ -40,6 +40,22 @@ class FakeDrafts implements CapsuleEditorRepository {
 
   @override
   Future<void> delete(String id) async => deleted.add(id);
+
+  final recipientCalls = <String>[];
+  Object? recipientError;
+
+  @override
+  Future<CapsuleDraft> setRecipient(String id, RecipientInput input) async {
+    if (recipientError != null) throw recipientError!;
+    recipientCalls.add(input.isSelf ? 'self' : '${input.name}|${input.email}');
+    return stored = stored.copyWith(recipient: Recipient(isSelf: input.isSelf, name: input.name ?? 'Rina', email: input.email ?? 'rina@example.com'));
+  }
+
+  @override
+  Future<CapsuleDraft> clearRecipient(String id) async {
+    recipientCalls.add('clear');
+    return stored = stored.copyWith(recipient: null);
+  }
 }
 
 class SignedIn implements SessionApi {
@@ -161,5 +177,62 @@ void main() {
     drafts.fetchError = const NotFoundError();
     await start(tester, '/capsules/zzz/edit');
     expect(find.text('Capsule not found'), findsOneWidget);
+  });
+
+  group('Recipient', () {
+    Future<void> chooseSomeoneElse(WidgetTester tester, {String name = '', String email = ''}) async {
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Someone else'));
+      await tester.pump();
+      await tester.enterText(field('Recipient name'), name);
+      await tester.enterText(field('Recipient email'), email);
+    }
+
+    Future<void> save(WidgetTester tester) async {
+      await tester.tap(find.widgetWithText(FilledButton, 'Save draft'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Save a Draft with no Recipient: nothing is sent for it', (tester) async {
+      await start(tester, '/capsules/new');
+      await tester.enterText(field('Title'), 'Hi');
+      await save(tester);
+      expect(drafts.saved, hasLength(1));
+      expect(drafts.recipientCalls, isEmpty);
+    });
+
+    testWidgets('Add the Recipient later', (tester) async {
+      await start(tester, '/capsules/c1/edit');
+      await chooseSomeoneElse(tester, name: 'Sam', email: 'Sam@Example.com');
+      await save(tester);
+      expect(drafts.recipientCalls, ['Sam|Sam@Example.com']);
+    });
+
+    testWidgets('Half-filled Recipient: the rest is saved, no Recipient, inline email error', (tester) async {
+      await start(tester, '/capsules/c1/edit');
+      await chooseSomeoneElse(tester, name: 'Sam');
+      await save(tester);
+      expect(drafts.saved, hasLength(1));
+      expect(drafts.recipientCalls, isEmpty);
+      expect(tester.widget<TextField>(field('Recipient email')).decoration!.errorText, 'Enter a valid email.');
+    });
+
+    testWidgets("Own email under Someone else: \"That's your own email. Choose 'Myself' instead.\"", (tester) async {
+      drafts.recipientError = const ValidationError('RECIPIENT_IS_OWNER', ['recipientEmail']);
+      await start(tester, '/capsules/c1/edit');
+      await chooseSomeoneElse(tester, name: 'Me', email: ' Rina@Example.com ');
+      await save(tester);
+      expect(tester.widget<TextField>(field('Recipient email')).decoration!.errorText, "That's your own email. Choose 'Myself' instead.");
+    });
+
+    testWidgets('Switch to Myself, then clear', (tester) async {
+      drafts.stored = drafts.stored.copyWith(recipient: const Recipient(isSelf: false, name: 'Sam', email: 'sam@example.com'));
+      await start(tester, '/capsules/c1/edit');
+      expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Someone else')).selected, isTrue);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Myself'));
+      await save(tester);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Not yet'));
+      await save(tester);
+      expect(drafts.recipientCalls, ['self', 'clear']);
+    });
   });
 }

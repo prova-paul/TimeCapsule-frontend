@@ -30,6 +30,10 @@ class EditorScreen extends ConsumerWidget {
   }
 }
 
+enum _RecipientChoice { none, self, someoneElse }
+
+final _email = RegExp(r'^\S+@\S+\.\S+$');
+
 class _EditorForm extends ConsumerStatefulWidget {
   const _EditorForm({required this.id, required this.initial});
 
@@ -46,7 +50,17 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
   late final _message = TextEditingController(text: widget.initial?.message);
   late Category? _category = widget.initial?.category;
   late String? _draftId = widget.initial?.id;
+  late final _recipientName = TextEditingController(text: _initialOther?.name);
+  late final _recipientEmail = TextEditingController(text: _initialOther?.email);
+  late var _recipient = switch (widget.initial?.recipient) {
+    null => _RecipientChoice.none,
+    Recipient(isSelf: true) => _RecipientChoice.self,
+    _ => _RecipientChoice.someoneElse,
+  };
+  Map<String, String> _recipientErrors = const {};
   Object? _error;
+
+  Recipient? get _initialOther => widget.initial?.recipient?.isSelf == false ? widget.initial!.recipient : null;
   var _saving = false;
 
   @override
@@ -54,6 +68,8 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
     _title.dispose();
     _label.dispose();
     _message.dispose();
+    _recipientName.dispose();
+    _recipientEmail.dispose();
     super.dispose();
   }
 
@@ -61,13 +77,31 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
 
   Future<void> _save() async {
     setState(() => _saving = true);
-    final error = await _controller.save(
+    var error = await _controller.save(
       DraftInput(title: _title.text, category: _category, customLabel: _label.text, message: _message.text),
     );
+    // A half-filled Recipient keeps the rest of the Draft and stays unsaved, with inline errors.
+    final name = _recipientName.text.trim(), email = _recipientEmail.text.trim();
+    final recipientErrors = <String, String>{
+      if (_recipient == _RecipientChoice.someoneElse && name.isEmpty) 'recipientName': 'Enter a name.',
+      if (_recipient == _RecipientChoice.someoneElse && !_email.hasMatch(email)) 'recipientEmail': 'Enter a valid email.',
+    };
+    if (error == null && recipientErrors.isEmpty) {
+      error = await _controller.saveRecipient(switch (_recipient) {
+        _RecipientChoice.none => null,
+        _RecipientChoice.self => const RecipientInput.self(),
+        _RecipientChoice.someoneElse => RecipientInput.someoneElse(name, email),
+      });
+      if (error case ValidationError(code: 'RECIPIENT_IS_OWNER')) {
+        recipientErrors['recipientEmail'] = messageFor(error);
+        error = null;
+      }
+    }
     if (!mounted) return;
     setState(() {
       _saving = false;
       _error = error;
+      _recipientErrors = recipientErrors;
     });
     final saved = ref.read(draftControllerProvider(widget.id)).value;
     if (error == null && _draftId == null && saved != null) {
@@ -147,6 +181,30 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
               ),
               if (_category == Category.other) _counted(_label, 'Custom label', Limits.customLabel, 'customLabel'),
               _counted(_message, 'Message', Limits.message, 'message', minLines: 8),
+              Text('Recipient', style: text.labelMedium),
+              Wrap(
+                spacing: AppSpacing.sm,
+                children: [
+                  for (final (choice, label) in const [
+                    (_RecipientChoice.none, 'Not yet'),
+                    (_RecipientChoice.self, 'Myself'),
+                    (_RecipientChoice.someoneElse, 'Someone else'),
+                  ])
+                    ChoiceChip(label: Text(label), selected: _recipient == choice, onSelected: (_) => setState(() => _recipient = choice)),
+                ],
+              ),
+              if (_recipient == _RecipientChoice.someoneElse) ...[
+                TextField(
+                  controller: _recipientName,
+                  maxLength: 80,
+                  decoration: InputDecoration(labelText: 'Recipient name', errorText: _recipientErrors['recipientName']),
+                ),
+                TextField(
+                  controller: _recipientEmail,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: InputDecoration(labelText: 'Recipient email', errorText: _recipientErrors['recipientEmail']),
+                ),
+              ],
               Wrap(
                 spacing: AppSpacing.sm,
                 runSpacing: AppSpacing.sm,
