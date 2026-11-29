@@ -46,6 +46,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ),
         if (error != null) ErrorText(messageFor(error)),
         FilledButton(onPressed: state.isLoading ? null : _submit, child: const Text('Log in')),
+        TextButton(onPressed: () => context.go('/forgot-password'), child: const Text('Forgot password?')),
         TextButton(onPressed: () => context.go('/sign-up'), child: const Text('Create an account')),
       ],
     );

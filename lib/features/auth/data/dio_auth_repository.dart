@@ -25,6 +25,13 @@ class DioAuthRepository implements AuthRepository {
   Future<void> verify(String token) => _call(() => _dio.post<void>('/auth/verify', data: {'token': token}));
 
   @override
+  Future<void> forgotPassword(String email) => _call(() => _dio.post<void>('/auth/forgot', data: {'email': email}));
+
+  @override
+  Future<void> resetPassword(String token, String password) =>
+      _call(() => _dio.post<void>('/auth/reset', data: {'token': token, 'password': password}));
+
+  @override
   Future<String> login(String email, String password) => _call(() async {
         final res = await _dio.post<Map<String, dynamic>>('/auth/login', data: {'email': email, 'password': password});
         return res.data!['accessToken'] as String;

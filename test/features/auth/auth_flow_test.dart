@@ -23,6 +23,19 @@ class FakeAuth implements AuthRepository {
   @override
   Future<void> verify(String token) async => verified = token;
 
+  String? forgotEmail;
+  AppError? resetError;
+  List<String>? resetWith;
+
+  @override
+  Future<void> forgotPassword(String email) async => forgotEmail = email;
+
+  @override
+  Future<void> resetPassword(String token, String password) async {
+    if (resetError != null) throw resetError!;
+    resetWith = [token, password];
+  }
+
   @override
   Future<String> login(String email, String password) async {
     if (loginError != null) throw loginError!;
@@ -144,5 +157,37 @@ void main() {
     session.refreshResult = 'access';
     await start(tester, location: '/settings');
     expect(find.text('Profile settings'), findsOneWidget);
+  });
+
+  testWidgets('Forgot password sends the link and says so without revealing the account', (tester) async {
+    await start(tester, location: '/login');
+    await tester.tap(find.widgetWithText(TextButton, 'Forgot password?'));
+    await tester.pumpAndSettle();
+    await fill(tester, 'Email', 'rina@example.com');
+    await tester.tap(find.widgetWithText(FilledButton, 'Send reset link'));
+    await tester.pumpAndSettle();
+    expect(auth.forgotEmail, 'rina@example.com');
+    expect(find.textContaining('If an account exists'), findsOneWidget);
+  });
+
+  testWidgets('Reset link sets a new password, then Log in', (tester) async {
+    await start(tester, location: '/reset-password?token=t1');
+    await fill(tester, 'New password', 'newpass456');
+    await tester.tap(find.widgetWithText(FilledButton, 'Set new password'));
+    await tester.pumpAndSettle();
+    expect(auth.resetWith, ['t1', 'newpass456']);
+    expect(find.textContaining('Your password is changed'), findsOneWidget);
+  });
+
+  testWidgets('Expired reset link shows the approved text with a link to Forgot password', (tester) async {
+    auth.resetError = const LinkExpiredError();
+    await start(tester, location: '/reset-password?token=old');
+    await fill(tester, 'New password', 'newpass456');
+    await tester.tap(find.widgetWithText(FilledButton, 'Set new password'));
+    await tester.pumpAndSettle();
+    expect(find.text('This reset link has expired. Request a new one.'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Forgot password'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilledButton, 'Send reset link'), findsOneWidget);
   });
 }

@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/auth/presentation/check_email_screen.dart';
+import '../../features/auth/presentation/forgot_password_screen.dart';
 import '../../features/auth/presentation/landing_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
+import '../../features/auth/presentation/reset_password_screen.dart';
 import '../../features/auth/presentation/sign_up_screen.dart';
 import '../../features/auth/presentation/verify_screen.dart';
 import '../../features/profile/presentation/profile_settings_screen.dart';
@@ -15,7 +17,7 @@ import '../api/session.dart';
 /// Where the app opens; tests override it, the web build follows the URL.
 final initialLocationProvider = Provider<String>((ref) => '/');
 
-const _publicPaths = {'/', '/sign-up', '/check-email', '/verify', '/login'};
+const _publicPaths = {'/', '/sign-up', '/check-email', '/verify', '/login', '/forgot-password', '/reset-password'};
 const _signedInHome = '/settings'; // shortcut: becomes /timeline with #14
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -46,6 +48,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/check-email', builder: (_, _) => const CheckEmailScreen()),
       GoRoute(path: '/verify', builder: (_, s) => VerifyScreen(token: s.uri.queryParameters['token'] ?? '')),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+      GoRoute(path: '/forgot-password', builder: (_, _) => const ForgotPasswordScreen()),
+      GoRoute(path: '/reset-password', builder: (_, s) => ResetPasswordScreen(token: s.uri.queryParameters['token'] ?? '')),
       GoRoute(path: '/loading', builder: (_, _) => const Scaffold(body: Center(child: CircularProgressIndicator()))),
       GoRoute(path: '/settings', builder: (_, _) => const ProfileSettingsScreen()),
     ],
