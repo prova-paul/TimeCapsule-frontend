@@ -10,6 +10,8 @@ import 'package:time_capsule/core/files/image_picker.dart';
 import 'package:time_capsule/core/widgets/capsule_card.dart';
 import 'package:time_capsule/core/routing/app_router.dart';
 import 'package:time_capsule/features/capsule_editor/domain/capsule_draft.dart';
+import 'package:time_capsule/features/ai_assistant/domain/ai_repository.dart';
+import 'package:time_capsule/features/ai_assistant/providers.dart';
 import 'package:time_capsule/features/capsule_editor/providers.dart';
 import 'package:time_capsule/features/profile/domain/profile_repository.dart';
 import 'package:time_capsule/features/profile/providers.dart';
@@ -111,6 +113,18 @@ class FakeDrafts implements CapsuleEditorRepository {
   }
 }
 
+class FakeAi implements AiRepository {
+  final calls = <GenerationInput>[];
+  Object? error;
+
+  @override
+  Future<Generation> generate(GenerationInput input) async {
+    if (error != null) throw error!;
+    calls.add(input);
+    return Generation(text: 'Suggestion ${calls.length}', remainingToday: 20 - calls.length);
+  }
+}
+
 class SignedIn implements SessionApi {
   @override
   Future<String?> refresh() async => 'access';
@@ -138,6 +152,7 @@ class FakeProfiles implements ProfileRepository {
 
 void main() {
   late FakeDrafts drafts;
+  late FakeAi ai;
   PickedImage? picked;
   var pickedMany = <PickedImage>[];
 
@@ -150,6 +165,7 @@ void main() {
         sessionApiProvider.overrideWithValue(SignedIn()),
         profileRepositoryProvider.overrideWithValue(FakeProfiles()),
         capsuleEditorRepositoryProvider.overrideWithValue(drafts),
+        aiRepositoryProvider.overrideWithValue(ai),
         imagePickerProvider.overrideWithValue(() async => picked),
         imagesPickerProvider.overrideWithValue(() async => pickedMany),
         initialLocationProvider.overrideWithValue(location),
@@ -161,7 +177,10 @@ void main() {
 
   Finder field(String label) => find.widgetWithText(TextField, label);
 
-  setUp(() => drafts = FakeDrafts());
+  setUp(() {
+    drafts = FakeDrafts();
+    ai = FakeAi();
+  });
 
   testWidgets('Counter appears when the title reaches 64 characters', (tester) async {
     await start(tester, '/capsules/new');
@@ -462,5 +481,65 @@ void main() {
       await tester.pumpAndSettle();
       expect(drafts.photoTexts, ['p1|Beach|Summer']);
     });
+  });
+
+  group('AI Message Assistant', () {
+    Future<void> openAssistant(WidgetTester tester) async {
+      await tester.tap(find.widgetWithText(TextButton, 'Write with AI'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> generate(WidgetTester tester, {String button = 'Generate'}) async {
+      await tester.tap(find.widgetWithText(FilledButton, button));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Preview, Regenerate, Use this message; saving marks it AI-assisted', (tester) async {
+      await start(tester, '/capsules/c1/edit');
+      await openAssistant(tester);
+      await tester.enterText(field('What do you want to say?'), 'Proud of you');
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Friendly'));
+      await tester.enterText(field('Recipient (optional)'), 'Sam');
+      await generate(tester);
+      expect(find.text('Suggestion 1'), findsOneWidget);
+      expect(find.text('19 left today'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, 'Regenerate'));
+      await tester.pumpAndSettle();
+      expect(find.text('Suggestion 2'), findsOneWidget);
+      expect(ai.calls.first.description, 'Proud of you');
+      expect(ai.calls.first.tone, Tone.friendly);
+      expect(ai.calls.first.recipient, 'Sam');
+      await tester.tap(find.widgetWithText(FilledButton, 'Use this message'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(field('Message')).controller!.text, 'Suggestion 2');
+      await tester.tap(find.widgetWithText(FilledButton, 'Save draft'));
+      await tester.pumpAndSettle();
+      expect(drafts.saved.last.aiAssisted, isTrue);
+    });
+
+    testWidgets('Generate then leave: the Message is unchanged', (tester) async {
+      await start(tester, '/capsules/c1/edit');
+      await openAssistant(tester);
+      await tester.enterText(field('What do you want to say?'), 'Hi');
+      await generate(tester);
+      await tester.tap(find.widgetWithText(TextButton, 'Write it myself'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(field('Message')).controller!.text, 'Hello');
+    });
+
+    for (final (error, text) in [
+      (const AiLimitReachedError(), 'Daily AI limit reached – it resets at midnight. You can still write your message yourself'),
+      (const AiUnavailableError(), 'AI is unavailable right now'),
+    ]) {
+      testWidgets('Shows "$text" and keeps manual writing', (tester) async {
+        ai.error = error;
+        await start(tester, '/capsules/c1/edit');
+        await openAssistant(tester);
+        await tester.enterText(field('What do you want to say?'), 'Hi');
+        await generate(tester);
+        expect(find.text(text), findsOneWidget);
+        expect(find.widgetWithText(TextButton, 'Write it myself'), findsOneWidget);
+      });
+    }
   });
 }

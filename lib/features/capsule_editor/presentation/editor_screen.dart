@@ -84,6 +84,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
   final _uploads = <_Upload>[];
   late DateTime? _openingDate = widget.initial?.openingDate;
   late var _sealed = widget.initial?.isSealed ?? false;
+  var _aiAssisted = false;
   Object? _error;
 
   Recipient? get _initialOther => widget.initial?.recipient?.isSelf == false ? widget.initial!.recipient : null;
@@ -109,7 +110,14 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
   Future<bool> _save() async {
     setState(() => _saving = true);
     var error = await _controller.save(
-      DraftInput(title: _title.text, category: _category, customLabel: _label.text, message: _message.text, openingDate: _openingDate),
+      DraftInput(
+        title: _title.text,
+        category: _category,
+        customLabel: _label.text,
+        message: _message.text,
+        openingDate: _openingDate,
+        aiAssisted: _aiAssisted,
+      ),
     );
     // A half-filled Recipient keeps the rest of the Draft and stays unsaved, with inline errors.
     final name = _recipientName.text.trim(), email = _recipientEmail.text.trim();
@@ -252,6 +260,15 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
     setState(() {
       _error = error;
       _sealed = error == null || error is NotDraftError;
+    });
+  }
+
+  Future<void> _writeWithAi() async {
+    final text = await context.push<String>('/ai-assistant');
+    if (text == null || !mounted) return;
+    setState(() {
+      _message.text = text;
+      _aiAssisted = true;
     });
   }
 
@@ -404,6 +421,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
               if (missing.contains('category')) Text('Choose a category to seal.', style: text.labelMedium!.copyWith(color: AppColors.error)),
               if (_category == Category.other) _counted(_label, 'Custom label', Limits.customLabel, 'customLabel'),
               _counted(_message, 'Message', Limits.message, 'message', minLines: 8),
+              Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: _writeWithAi, child: const Text('Write with AI'))),
               _photosSection(text),
               Text('Opening date', style: text.labelMedium),
               Wrap(

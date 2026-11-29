@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/ai_assistant/presentation/assistant_screen.dart';
 import '../../features/auth/presentation/check_email_screen.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
 import '../../features/auth/presentation/landing_screen.dart';
@@ -54,6 +55,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/loading', builder: (_, _) => const Scaffold(body: Center(child: CircularProgressIndicator()))),
       GoRoute(path: '/settings', builder: (_, _) => const ProfileSettingsScreen()),
       GoRoute(path: '/capsules/new', builder: (_, _) => const EditorScreen()),
+      // Pushed by the editor; pops with the chosen text.
+      GoRoute(path: '/ai-assistant', builder: (_, _) => const AssistantScreen()),
       GoRoute(path: '/capsules/:id/edit', builder: (_, s) => EditorScreen(id: s.pathParameters['id'])),
     ],
   );

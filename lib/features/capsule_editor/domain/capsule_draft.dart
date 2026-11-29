@@ -96,13 +96,16 @@ class CapsuleDraft {
 
 /// What the editor sends: the client-writable fields only.
 class DraftInput {
-  const DraftInput({this.title, this.category, this.customLabel, this.message, this.openingDate});
+  const DraftInput({this.title, this.category, this.customLabel, this.message, this.openingDate, this.aiAssisted = false});
 
   final String? title;
   final Category? category;
   final String? customLabel;
   final String? message;
   final DateTime? openingDate;
+
+  /// The Message came from the AI assistant.
+  final bool aiAssisted;
 }
 
 /// Failures are thrown as `AppError`.

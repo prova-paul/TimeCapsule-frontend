@@ -41,6 +41,7 @@ Map<String, Object?> draftToJson(DraftInput i) {
     'customLabel': i.category == Category.other ? orNull(i.customLabel) : null,
     'message': ?i.message,
     'openingDate': i.openingDate == null ? null : dateOnly(i.openingDate!),
+    if (i.aiAssisted) 'aiAssisted': true,
   };
 }
 
