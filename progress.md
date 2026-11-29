@@ -2,10 +2,11 @@
 
 | Ticket | Status | Tests | Notes |
 |---|---|---|---|
-| #1 Walking skeleton | In progress (local) | 5 passing: Landing widget test; Playwright heading by role, cold load < 3 s, HSTS + CSP | Built under the old Supabase plan, not yet committed |
+| #1 Walking skeleton | Built, staging not set up | 4 passing: Landing widget test; Playwright heading by role, cold load < 3 s, HSTS + CSP (app, API, R2 only) | CSP hosts are placeholders filled by `scripts/fill-headers.sh`; notifier style chosen (O-4) |
 
 ## Pending
-- #1: change the CSP and its test from `*.supabase.co` to the API and R2 hosts; deploy to staging; pick the notifier style (O-4).
+- Flutter's font fallback (glyphs Roboto lacks: Bangla, emoji, CJK) loads from `fonts.gstatic.com`, which the CSP blocks. Before the first screen shows user text: bundle Noto fallback fonts and set `fontFallbackBaseUrl` to our host.
+- #1: run the staging deploy once the human steps below are done.
 
 ## Blockers
-- Staging needs a Cloudflare Pages project, the app domain, and GitHub secrets/variables (human steps).
+- Staging needs a Cloudflare Pages project, the app domain, and GitHub `staging` environment: secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`; variables `CLOUDFLARE_PAGES_PROJECT`, `STAGING_URL`, `API_BASE_URL`, `API_ORIGIN`, `R2_ORIGIN` (human steps).

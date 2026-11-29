@@ -4,13 +4,17 @@
 
 ## Architecture
 
-- Four layers (TPRD §3): widgets → Riverpod controllers → repositories → models. Widgets never call the API; no use-case layer.
-- Repositories are plain classes using `dio` against the API; tests override their provider with a fake that `implements` the class (ADR-0004).
-- Layout: `lib/core/` (theme, widgets, routing, errors, time, reporting, models used by 2+ features) and `lib/features/<module>/{presentation,controllers,data,models}`. A feature imports only `core/`, never another feature.
+- Light Clean Architecture (ADR-0011), per feature in `lib/features/<feature>/`:
+  - `domain/`: entities, abstract `<Feature>Repository`, pure rule functions. Pure Dart only.
+  - `data/`: `dio` repository implementing the contract; JSON mapping as plain functions.
+  - `presentation/`: screens, widgets, Riverpod notifiers. Never calls the API.
+  - `providers.dart`: wires contract → `dio` version; tests override it with a fake.
+- Dependencies point to `domain/`. No use-case class unless logic spans 2+ repositories or screens. No get_it, freezed, dartz.
+- `lib/core/`: theme, widgets, routing, errors, time, reporting, entities used by 2+ features. A feature imports only `core/`, never another feature. A layer file exists only when it holds real code.
 - Errors: repositories turn API errors into one sealed `AppError`, mapped **by code only** (ADR-0010); screens show the texts in spec › Error mapping.
 - Auth: access token in memory only; the refresh token is an `HttpOnly` cookie the app never reads (ADR-0007). On 401, refresh once, else go to Log in.
-- Only the public API base URL reaches the build (`--dart-define=API_BASE_URL`). CSP in `web/_headers` allows only the app, API and R2 hosts.
-- One Riverpod notifier style throughout, chosen in ticket #1 (O-4).
+- Only the public API base URL reaches the build (`--dart-define=API_BASE_URL`). CSP in `web/_headers` allows only the app, API and R2 hosts; the hosts are `__API_ORIGIN__` / `__R2_ORIGIN__` placeholders filled after the build by `scripts/fill-headers.sh`.
+- One Riverpod notifier style throughout (O-4): class-based `Notifier` / `AsyncNotifier`, hand-written providers, no code generation.
 
 ## Commands
 
@@ -18,7 +22,8 @@
 flutter analyze
 flutter test
 flutter build web --release --no-web-resources-cdn --dart-define=API_BASE_URL=<url>
-cd e2e && npm test        # Playwright against the build, via Cloudflare's local emulator
+API_ORIGIN=https://api.example.test R2_ORIGIN=https://r2.example.test scripts/fill-headers.sh
+cd e2e && API_ORIGIN=https://api.example.test R2_ORIGIN=https://r2.example.test npm test   # Playwright via Cloudflare's local emulator
 ```
 
 ## Testing: strict TDD, one ticket at a time
