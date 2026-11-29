@@ -11,6 +11,8 @@ import '../../features/auth/presentation/reset_password_screen.dart';
 import '../../features/auth/presentation/sign_up_screen.dart';
 import '../../features/auth/presentation/verify_screen.dart';
 import '../../features/capsule_editor/presentation/editor_screen.dart';
+import '../../features/notifications/presentation/notification_bell.dart';
+import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/profile/presentation/profile_settings_screen.dart';
 import '../api/session.dart';
 
@@ -53,11 +55,27 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/forgot-password', builder: (_, _) => const ForgotPasswordScreen()),
       GoRoute(path: '/reset-password', builder: (_, s) => ResetPasswordScreen(token: s.uri.queryParameters['token'] ?? '')),
       GoRoute(path: '/loading', builder: (_, _) => const Scaffold(body: Center(child: CircularProgressIndicator()))),
-      GoRoute(path: '/settings', builder: (_, _) => const ProfileSettingsScreen()),
-      GoRoute(path: '/capsules/new', builder: (_, _) => const EditorScreen()),
+      // Signed-in pages share a top bar with the bell.
+      ShellRoute(
+        builder: (context, state, child) => Scaffold(
+          appBar: AppBar(
+            title: const Text('TimeCapsule'),
+            actions: [
+              const NotificationBell(),
+              IconButton(tooltip: 'Profile settings', onPressed: () => context.go('/settings'), icon: const Icon(Icons.person_rounded)),
+            ],
+          ),
+          body: child,
+        ),
+        routes: [
+          GoRoute(path: '/settings', builder: (_, _) => const ProfileSettingsScreen()),
+          GoRoute(path: '/notifications', builder: (_, _) => const NotificationsScreen()),
+          GoRoute(path: '/capsules/new', builder: (_, _) => const EditorScreen()),
+          GoRoute(path: '/capsules/:id/edit', builder: (_, s) => EditorScreen(id: s.pathParameters['id'])),
+        ],
+      ),
       // Pushed by the editor; pops with the chosen text.
       GoRoute(path: '/ai-assistant', builder: (_, _) => const AssistantScreen()),
-      GoRoute(path: '/capsules/:id/edit', builder: (_, s) => EditorScreen(id: s.pathParameters['id'])),
     ],
   );
 });

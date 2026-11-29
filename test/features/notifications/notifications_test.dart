@@ -1,0 +1,110 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:time_capsule/core/api/session.dart';
+import 'package:time_capsule/core/errors/app_error.dart';
+import 'package:time_capsule/core/files/image_picker.dart';
+import 'package:time_capsule/core/routing/app_router.dart';
+import 'package:time_capsule/features/capsule_editor/providers.dart';
+import 'package:time_capsule/features/notifications/domain/notifications_repository.dart';
+import 'package:time_capsule/features/notifications/providers.dart';
+import 'package:time_capsule/features/profile/domain/profile_repository.dart';
+import 'package:time_capsule/features/profile/providers.dart';
+import 'package:time_capsule/main.dart';
+
+class FakeNotifications implements NotificationsRepository {
+  final items = [
+    for (var i = 0; i < 3; i++)
+      NotificationItem(id: 'n$i', type: NotificationType.values[i % 4], capsuleId: 'c$i', title: 'Capsule $i', openingDate: DateTime(2030, 1, i + 1), read: i == 2),
+  ];
+  final marked = <String>[];
+  var pages = 0;
+
+  @override
+  Future<NotificationPage> page({String? cursor}) async {
+    pages++;
+    return cursor == null
+        ? NotificationPage(items: items, nextCursor: 'more')
+        : const NotificationPage(items: [NotificationItem(id: 'old', type: NotificationType.unlocked, capsuleId: 'c9', title: 'Old one', read: true)]);
+  }
+
+  @override
+  Future<int> unreadCount() async => items.where((n) => !n.read && !marked.contains(n.id)).length;
+
+  @override
+  Future<void> markRead(String id) async => marked.add(id);
+}
+
+class SignedIn implements SessionApi {
+  @override
+  Future<String?> refresh() async => 'access';
+
+  @override
+  Future<void> logout() async {}
+}
+
+class FakeProfiles implements ProfileRepository {
+  @override
+  Future<Profile> fetch() async => const Profile(fullName: 'Rina', email: 'rina@example.com', homeTimeZone: 'UTC', remindersEnabled: true);
+  @override
+  Future<Profile> update({String? fullName, bool? remindersEnabled, String? homeTimeZone}) => fetch();
+  @override
+  Future<String> changePassword(String currentPassword, String newPassword) async => 'a';
+  @override
+  Future<Profile> uploadAvatar(PickedImage image) => fetch();
+  @override
+  Future<List<String>> timeZones() async => const ['UTC'];
+}
+
+class NoDrafts implements CapsuleEditorRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => Future<Never>.error(const NotFoundError());
+}
+
+void main() {
+  late FakeNotifications notes;
+
+  Future<void> start(WidgetTester tester, String location) async {
+    tester.view.physicalSize = const Size(1280, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        sessionApiProvider.overrideWithValue(SignedIn()),
+        profileRepositoryProvider.overrideWithValue(FakeProfiles()),
+        notificationsRepositoryProvider.overrideWithValue(notes),
+        capsuleEditorRepositoryProvider.overrideWithValue(NoDrafts()),
+        initialLocationProvider.overrideWithValue(location),
+      ],
+      child: const TimeCapsuleApp(),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  setUp(() => notes = FakeNotifications());
+
+  testWidgets('The bell shows the unread count when the app opens', (tester) async {
+    await start(tester, '/settings');
+    expect(find.bySemanticsLabel('Notifications, 2 unread'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+  });
+
+  testWidgets('List item: type, title and Opening Date only, newest first as served', (tester) async {
+    await start(tester, '/notifications');
+    expect(find.text('Capsule sealed for you'), findsOneWidget);
+    expect(find.text('Capsule 0'), findsOneWidget);
+    expect(find.text('Tuesday, January 1, 2030'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Load more'));
+    await tester.pumpAndSettle();
+    expect(find.text('Old one'), findsOneWidget);
+  });
+
+  testWidgets('Tap unread item: marked read, the count drops by one, and the Capsule opens', (tester) async {
+    await start(tester, '/notifications');
+    await tester.tap(find.text('Capsule 0'));
+    await tester.pumpAndSettle();
+    expect(notes.marked, ['n0']);
+    expect(find.bySemanticsLabel('Notifications, 1 unread'), findsOneWidget);
+    expect(find.text('Capsule not found'), findsOneWidget);
+  });
+}

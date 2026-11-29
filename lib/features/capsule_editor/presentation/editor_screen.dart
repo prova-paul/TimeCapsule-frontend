@@ -337,7 +337,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
       children: [
         Semantics(header: true, child: Text(draft?.title ?? _title.text, style: text.headlineMedium)),
         if (_error is NotDraftError) Semantics(liveRegion: true, child: Text(messageFor(_error!))),
-        Text(date == null ? 'This capsule is sealed.' : 'This capsule is sealed. It opens on ${MaterialLocalizations.of(context).formatMediumDate(date)}.'),
+        Text(date == null ? 'This capsule is sealed.' : 'This capsule is sealed. It opens on ${MaterialLocalizations.of(context).formatFullDate(date)}.'),
         // shortcut: Capsule Details (#16) replaces this view once it exists.
         Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => context.go('/'), child: const Text('Done'))),
       ],
@@ -428,7 +428,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: AppSpacing.sm,
                 children: [
-                  if (_openingDate case final d?) Text(MaterialLocalizations.of(context).formatMediumDate(d), style: text.bodyLarge),
+                  if (_openingDate case final d?) Text(MaterialLocalizations.of(context).formatFullDate(d), style: text.bodyLarge),
                   TextButton(onPressed: _pickDate, child: Text(_openingDate == null ? 'Choose opening date' : 'Change date')),
                 ],
               ),
