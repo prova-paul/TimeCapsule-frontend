@@ -1,0 +1,37 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../domain/capsule_draft.dart';
+import '../providers.dart';
+
+/// The Draft being edited; null until a new one is first saved.
+class DraftController extends AsyncNotifier<CapsuleDraft?> {
+  DraftController(this.id);
+
+  final String? id;
+
+  @override
+  Future<CapsuleDraft?> build() async => id == null ? null : ref.read(capsuleEditorRepositoryProvider).fetch(id!);
+
+  /// Returns the error, or null when saved. Never clears the form, so unsaved text survives failures.
+  Future<Object?> save(DraftInput input) async {
+    final repo = ref.read(capsuleEditorRepositoryProvider);
+    try {
+      final current = state.value;
+      state = AsyncData(current == null ? await repo.create(input) : await repo.update(current.id, input));
+      return null;
+    } catch (e) {
+      return e;
+    }
+  }
+
+  Future<Object?> delete() async {
+    try {
+      await ref.read(capsuleEditorRepositoryProvider).delete(state.value!.id);
+      return null;
+    } catch (e) {
+      return e;
+    }
+  }
+}
+
+final draftControllerProvider = AsyncNotifierProvider.autoDispose.family<DraftController, CapsuleDraft?, String?>(DraftController.new);

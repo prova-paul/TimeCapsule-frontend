@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/api/session.dart';
 import '../../../core/errors/app_error.dart';
@@ -29,6 +30,11 @@ class ProfileSettingsScreen extends ConsumerWidget {
                 spacing: AppSpacing.xl,
                 children: [
                   Semantics(header: true, child: Text('Profile settings', style: text.headlineMedium)),
+                  // shortcut: the Timeline (#14) becomes the home with its own "New capsule" action.
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(onPressed: () => context.go('/capsules/new'), child: const Text('New capsule')),
+                  ),
                   switch (profile) {
                     AsyncData(value: final p) => _ProfileForm(key: ValueKey(p), profile: p),
                     AsyncError(:final error) => Text(messageFor(error)),

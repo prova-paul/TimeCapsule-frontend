@@ -1,0 +1,164 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/errors/app_error.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/character_counter.dart';
+import '../../../core/widgets/confirm_dialog.dart';
+import '../domain/capsule_draft.dart';
+import 'draft_controller.dart';
+
+class EditorScreen extends ConsumerWidget {
+  const EditorScreen({super.key, this.id});
+
+  /// Null for a new Draft.
+  final String? id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final draft = ref.watch(draftControllerProvider(id));
+    return Scaffold(
+      body: SafeArea(
+        child: switch (draft) {
+          AsyncData(:final value) => _EditorForm(id: id, initial: value),
+          AsyncError(:final error) => Center(child: Text(messageFor(error))),
+          _ => const Center(child: CircularProgressIndicator()),
+        },
+      ),
+    );
+  }
+}
+
+class _EditorForm extends ConsumerStatefulWidget {
+  const _EditorForm({required this.id, required this.initial});
+
+  final String? id;
+  final CapsuleDraft? initial;
+
+  @override
+  ConsumerState<_EditorForm> createState() => _EditorFormState();
+}
+
+class _EditorFormState extends ConsumerState<_EditorForm> {
+  late final _title = TextEditingController(text: widget.initial?.title);
+  late final _label = TextEditingController(text: widget.initial?.customLabel);
+  late final _message = TextEditingController(text: widget.initial?.message);
+  late Category? _category = widget.initial?.category;
+  late String? _draftId = widget.initial?.id;
+  Object? _error;
+  var _saving = false;
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _label.dispose();
+    _message.dispose();
+    super.dispose();
+  }
+
+  DraftController get _controller => ref.read(draftControllerProvider(widget.id).notifier);
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    final error = await _controller.save(
+      DraftInput(title: _title.text, category: _category, customLabel: _label.text, message: _message.text),
+    );
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _error = error;
+    });
+    final saved = ref.read(draftControllerProvider(widget.id)).value;
+    if (error == null && _draftId == null && saved != null) {
+      _draftId = saved.id;
+      // From now on the URL names the saved Draft; reloads open it.
+      context.replace('/capsules/${saved.id}/edit');
+    }
+  }
+
+  Future<void> _delete() async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Delete this draft?',
+      message: 'The draft and everything in it will be gone for good.',
+      confirmLabel: 'Delete',
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    final error = await _controller.delete();
+    if (!mounted) return;
+    if (error == null) return context.go('/');
+    setState(() => _error = error);
+  }
+
+  String? _fieldError(String field, String limitText) => switch (_error) {
+        ValidationError(:final fields) when fields.contains(field) => limitText,
+        _ => null,
+      };
+
+  Widget _counted(TextEditingController c, String label, int max, String field, {int? minLines}) => ValueListenableBuilder(
+        valueListenable: c,
+        builder: (context, value, _) => TextField(
+          controller: c,
+          minLines: minLines,
+          maxLines: minLines == null ? 1 : null,
+          maxLength: max,
+          decoration: InputDecoration(
+            labelText: label,
+            alignLabelWithHint: minLines != null,
+            errorText: _fieldError(field, 'Use at most $max characters.'),
+            counter: CharacterCounter(length: value.text.length, max: max),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final error = _error;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: AppSizes.readingWidth),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpacing.lg,
+            children: [
+              Semantics(header: true, child: Text(_draftId == null ? 'New capsule' : 'Edit draft', style: text.headlineMedium)),
+              if (error is OfflineError)
+                MaterialBanner(
+                  backgroundColor: AppColors.warningContainer,
+                  content: Text("You're offline. Your text is kept here; try again when you're back.",
+                      style: text.bodyMedium!.copyWith(color: AppColors.onWarningContainer)),
+                  actions: [TextButton(onPressed: _save, child: const Text('Retry'))],
+                )
+              else if (error != null && error is! ValidationError)
+                Semantics(liveRegion: true, child: Text(messageFor(error), style: text.bodyMedium!.copyWith(color: AppColors.error))),
+              _counted(_title, 'Title', Limits.title, 'title'),
+              Text('Category', style: text.labelMedium),
+              Wrap(
+                spacing: AppSpacing.sm,
+                children: [
+                  for (final c in Category.values)
+                    ChoiceChip(label: Text(c.label), selected: _category == c, onSelected: (on) => setState(() => _category = on ? c : null)),
+                ],
+              ),
+              if (_category == Category.other) _counted(_label, 'Custom label', Limits.customLabel, 'customLabel'),
+              _counted(_message, 'Message', Limits.message, 'message', minLines: 8),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  FilledButton(onPressed: _saving ? null : _save, child: const Text('Save draft')),
+                  if (_draftId != null) TextButton(onPressed: _delete, child: const Text('Delete draft')),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -9,6 +9,7 @@ import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/reset_password_screen.dart';
 import '../../features/auth/presentation/sign_up_screen.dart';
 import '../../features/auth/presentation/verify_screen.dart';
+import '../../features/capsule_editor/presentation/editor_screen.dart';
 import '../../features/profile/presentation/profile_settings_screen.dart';
 import '../api/session.dart';
 
@@ -52,6 +53,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/reset-password', builder: (_, s) => ResetPasswordScreen(token: s.uri.queryParameters['token'] ?? '')),
       GoRoute(path: '/loading', builder: (_, _) => const Scaffold(body: Center(child: CircularProgressIndicator()))),
       GoRoute(path: '/settings', builder: (_, _) => const ProfileSettingsScreen()),
+      GoRoute(path: '/capsules/new', builder: (_, _) => const EditorScreen()),
+      GoRoute(path: '/capsules/:id/edit', builder: (_, s) => EditorScreen(id: s.pathParameters['id'])),
     ],
   );
 });
