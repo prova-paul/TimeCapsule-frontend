@@ -5,9 +5,9 @@ import '../theme/app_theme.dart';
 /// Status as the UI shows it: icon + text, never colour alone (TPRD §14.2).
 enum BadgeStatus {
   draft('Draft', Icons.edit_rounded, AppColors.secondary, AppColors.text),
-  sealed('Sealed', Icons.lock_rounded, AppColors.text, AppColors.surface),
-  upcoming('Upcoming', Icons.hourglass_empty_rounded, AppColors.accent, AppColors.text),
-  unlocked('Unlocked', Icons.lock_open_rounded, AppColors.primary, AppColors.text);
+  sealed('Sealed', Icons.lock_rounded, AppColors.midnight, AppColors.surface),
+  upcoming('Upcoming', Icons.hourglass_empty_rounded, AppColors.primary, AppColors.surface),
+  unlocked('Unlocked', Icons.lock_open_rounded, AppColors.accent, AppColors.text);
 
   const BadgeStatus(this.label, this.icon, this.background, this.foreground);
 

@@ -1,20 +1,27 @@
 import 'package:flutter/material.dart';
 
-/// The only place colours, sizes and fonts are defined (TPRD §14, "Soft Rose & Ivory").
+/// The only place colours, sizes and fonts are defined ("Rose & Midnight", ADR-0014; docs/design/redesign-design-system.md §2–§8).
 abstract final class AppColors {
-  static const primary = Color(0xFFD98FA5); // Dusty Rose
-  static const secondary = Color(0xFFF8E9ED); // Blush Pink
-  static const background = Color(0xFFFFF9F6); // Warm Ivory
-  static const text = Color(0xFF493044); // Deep Plum
-  static const accent = Color(0xFFE8C7B9); // Muted Peach
+  static const primary = Color(0xFFCC3A6C); // Rosewood
+  static const secondary = Color(0xFFFDEEF3); // Rose 50: chips, Draft badge, secondary buttons
+  static const background = Color(0xFFFDF1F4); // Blush page
+  static const text = Color(0xFF493044); // Plum body text
+  static const heading = Color(0xFF4A1F3D); // Wine headings
+  static const accent = Color(0xFFF8D9C8); // Peach: Unlocked badge
   static const surface = Color(0xFFFFFFFF);
 
-  static const onPrimary = text; // D-24: never white on Dusty Rose
-  static const primaryHover = Color(0xFFDC98AC);
-  static const primaryStrong = Color(0xFF9A4A63);
+  static const onPrimary = surface; // C-01: white on Rosewood (4.78 : 1 and up)
+  static const primaryHover = Color(0xFFB8325F);
+  static const primaryStrong = Color(0xFFC2336A); // links, focus ring, rose text
   static const textSecondary = Color(0xFF7A5F72);
   static const borderInput = Color(0xFF9C7C8B);
-  static const divider = Color(0xFFE7D3DA);
+  static const divider = Color(0xFFF1DCE4);
+
+  // Midnight sections (C-03): splash, side rail, Locked hero. Not a dark theme.
+  static const midnight = Color(0xFF25234A);
+  static const midnightRaised = Color(0xFF34305E);
+  static const starlight = Color(0xFFB9B4D6);
+  static const petal = Color(0xFFF7C9D8); // script lines on Midnight
 
   static const error = Color(0xFFB3261E);
   static const onErrorContainer = Color(0xFF8C1D18);
@@ -52,25 +59,39 @@ abstract final class AppSizes {
 }
 
 abstract final class AppRadius {
-  static const card = 16.0;
-  static const control = 12.0;
-  static const dialog = 24.0;
+  static const card = 20.0;
+  static const control = 14.0;
+  static const dialog = 28.0;
 }
 
+/// Pink-tinted, never grey.
 abstract final class AppShadows {
   static const card = [
-    BoxShadow(color: Color(0x0F493044), offset: Offset(0, 1), blurRadius: 2),
-    BoxShadow(color: Color(0x0F493044), offset: Offset(0, 4), blurRadius: 12),
+    BoxShadow(color: Color(0x0DA82A5B), offset: Offset(0, 1), blurRadius: 2),
+    BoxShadow(color: Color(0x12A82A5B), offset: Offset(0, 8), blurRadius: 24),
   ];
   static const raised = [
-    BoxShadow(color: Color(0x14493044), offset: Offset(0, 2), blurRadius: 4),
-    BoxShadow(color: Color(0x1A493044), offset: Offset(0, 12), blurRadius: 32),
+    BoxShadow(color: Color(0x14A82A5B), offset: Offset(0, 4), blurRadius: 10),
+    BoxShadow(color: Color(0x1FA82A5B), offset: Offset(0, 18), blurRadius: 40),
   ];
 }
 
+abstract final class AppGradients {
+  /// Primary buttons, selected chips, active nav (C-02); white stays ≥ 4.5 : 1 across it.
+  static const rose = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.primary, AppColors.primaryHover]);
+  static const blush = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFF6F8), Color(0xFFFCE3EB), Color(0xFFF9D5E1)]);
+  static const night = RadialGradient(center: Alignment(0, .24), radius: 1.1, colors: [Color(0xFF4A3A72), Color(0xFF2C2852), Color(0xFF1E1C3E)]);
+}
+
+/// One signature curve and three durations (spec §8); every animation also checks reduced motion.
 abstract final class AppDurations {
-  static const small = Duration(milliseconds: 150);
-  static const screen = Duration(milliseconds: 250);
+  static const fast = Duration(milliseconds: 160);
+  static const base = Duration(milliseconds: 280);
+  static const slow = Duration(milliseconds: 480);
+}
+
+abstract final class AppCurves {
+  static const standard = Cubic(.22, .8, .24, 1);
 }
 
 abstract final class AppFonts {
@@ -101,9 +122,14 @@ const List<ContrastPairing> contrastPairings = [
   (name: 'onWarningContainer on warningContainer', foreground: AppColors.onWarningContainer, background: AppColors.warningContainer, minRatio: 4.5),
   (name: 'text on divider (secondary button hover)', foreground: AppColors.text, background: AppColors.divider, minRatio: 4.5),
   (name: 'text on secondary (Draft badge)', foreground: AppColors.text, background: AppColors.secondary, minRatio: 4.5),
-  (name: 'surface on text (Sealed badge, snackbar)', foreground: AppColors.surface, background: AppColors.text, minRatio: 4.5),
-  (name: 'text on accent (Upcoming badge)', foreground: AppColors.text, background: AppColors.accent, minRatio: 4.5),
-  (name: 'text on primary (Unlocked badge)', foreground: AppColors.text, background: AppColors.primary, minRatio: 4.5),
+  (name: 'surface on text (snackbar)', foreground: AppColors.surface, background: AppColors.text, minRatio: 4.5),
+  (name: 'surface on midnight (Sealed badge, Midnight sections)', foreground: AppColors.surface, background: AppColors.midnight, minRatio: 4.5),
+  (name: 'starlight on midnight', foreground: AppColors.starlight, background: AppColors.midnight, minRatio: 4.5),
+  (name: 'petal on midnight', foreground: AppColors.petal, background: AppColors.midnight, minRatio: 4.5),
+  (name: 'surface on primary (Upcoming badge, selected chip)', foreground: AppColors.surface, background: AppColors.primary, minRatio: 4.5),
+  (name: 'text on accent (Unlocked badge)', foreground: AppColors.text, background: AppColors.accent, minRatio: 4.5),
+  (name: 'heading on background', foreground: AppColors.heading, background: AppColors.background, minRatio: 4.5),
+  (name: 'textSecondary on secondary', foreground: AppColors.textSecondary, background: AppColors.secondary, minRatio: 4.5),
 ];
 
 TextStyle _style(String family, double size, double height, FontWeight weight, [Color color = AppColors.text]) =>
@@ -113,10 +139,10 @@ TextStyle _style(String family, double size, double height, FontWeight weight, [
 final messageTextStyle = _style(AppFonts.serif, 18, 30, FontWeight.w400);
 
 final _textTheme = TextTheme(
-  displaySmall: _style(AppFonts.serif, 36, 44, FontWeight.w500),
-  headlineMedium: _style(AppFonts.serif, 28, 36, FontWeight.w500),
-  titleLarge: _style(AppFonts.serif, 22, 28, FontWeight.w500),
-  titleMedium: _style(AppFonts.serif, 18, 24, FontWeight.w500),
+  displaySmall: _style(AppFonts.serif, 36, 44, FontWeight.w500, AppColors.heading),
+  headlineMedium: _style(AppFonts.serif, 28, 36, FontWeight.w500, AppColors.heading),
+  titleLarge: _style(AppFonts.serif, 22, 28, FontWeight.w500, AppColors.heading),
+  titleMedium: _style(AppFonts.serif, 18, 24, FontWeight.w500, AppColors.heading),
   bodyLarge: _style(AppFonts.sans, 16, 24, FontWeight.w400),
   bodyMedium: _style(AppFonts.sans, 14, 20, FontWeight.w400),
   labelLarge: _style(AppFonts.sans, 14, 20, FontWeight.w600),
@@ -124,7 +150,7 @@ final _textTheme = TextTheme(
   labelSmall: _style(AppFonts.sans, 12, 16, FontWeight.w500),
 );
 
-const _controlShape = RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(AppRadius.control)));
+const _pill = StadiumBorder();
 const _minTarget = Size(AppSizes.target, AppSizes.target);
 
 // Keyboard focus ring: 2 px primaryStrong on every button.
@@ -135,7 +161,7 @@ final _focusSide = WidgetStateProperty.resolveWith<BorderSide?>(
 ButtonStyle _filled(Color fill, Color hover, Color label) => ButtonStyle(
       minimumSize: const WidgetStatePropertyAll(_minTarget),
       padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: AppSpacing.xl)),
-      shape: const WidgetStatePropertyAll(_controlShape),
+      shape: const WidgetStatePropertyAll(_pill),
       textStyle: WidgetStatePropertyAll(_textTheme.labelLarge),
       elevation: const WidgetStatePropertyAll(0),
       side: _focusSide,
@@ -198,7 +224,7 @@ ThemeData buildAppTheme() {
     textButtonTheme: TextButtonThemeData(
       style: ButtonStyle(
         minimumSize: const WidgetStatePropertyAll(_minTarget),
-        shape: const WidgetStatePropertyAll(_controlShape),
+        shape: const WidgetStatePropertyAll(_pill),
         side: _focusSide,
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
         foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) ? AppColors.disabled : AppColors.primaryStrong),
@@ -230,10 +256,27 @@ ThemeData buildAppTheme() {
       contentTextStyle: _textTheme.bodyLarge,
       barrierColor: AppColors.scrim,
     ),
+    chipTheme: ChipThemeData(
+      shape: _pill,
+      side: BorderSide.none,
+      backgroundColor: AppColors.secondary,
+      selectedColor: AppColors.primary,
+      labelStyle: _textTheme.labelLarge!.copyWith(color: AppColors.text),
+      secondaryLabelStyle: _textTheme.labelLarge!.copyWith(color: AppColors.surface),
+      checkmarkColor: AppColors.surface,
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        shape: const WidgetStatePropertyAll(_pill),
+        side: const WidgetStatePropertyAll(BorderSide(color: AppColors.divider)),
+        backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? AppColors.secondary : AppColors.surface),
+        foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? AppColors.primaryStrong : AppColors.textSecondary),
+      ),
+    ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: AppColors.text,
       contentTextStyle: _textTheme.bodyMedium!.copyWith(color: AppColors.surface),
-      shape: _controlShape,
+      shape: _pill,
       behavior: SnackBarBehavior.floating,
     ),
   );

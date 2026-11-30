@@ -17,16 +17,41 @@ double contrast(Color a, Color b) {
 }
 
 void main() {
-  test('Contrast test: every pairing in TPRD §14.1–14.2 meets its WCAG ratio', () {
+  test('Contrast test: every pairing in the theme meets its WCAG ratio', () {
     expect(contrastPairings, isNotEmpty);
     for (final p in contrastPairings) {
       expect(contrast(p.foreground, p.background), greaterThanOrEqualTo(p.minRatio), reason: p.name);
     }
   });
 
-  test('White on Dusty Rose is never a pairing', () {
-    expect(contrast(AppColors.surface, AppColors.primary), lessThan(4.5));
-    expect(contrastPairings.where((p) => p.foreground == AppColors.surface && p.background == AppColors.primary), isEmpty);
+  test('White on Rosewood: the primary button label passes 4.5 : 1 across the whole gradient (C-01, ADR-0014)', () {
+    expect(AppColors.onPrimary, AppColors.surface);
+    for (final c in AppGradients.rose.colors) {
+      expect(contrast(AppColors.onPrimary, c), greaterThanOrEqualTo(4.5));
+    }
+  });
+
+  test('Rose & Midnight tokens: blush page, wine headings, Midnight sections (ADR-0014)', () {
+    final theme = buildAppTheme();
+    expect(theme.scaffoldBackgroundColor, AppColors.background);
+    expect(AppColors.background, const Color(0xFFFDF1F4));
+    expect(AppColors.primary, const Color(0xFFCC3A6C));
+    expect(theme.textTheme.headlineMedium!.color, AppColors.heading);
+    expect(contrast(AppColors.heading, AppColors.background), greaterThanOrEqualTo(4.5));
+    expect(contrast(AppColors.surface, AppColors.midnight), greaterThanOrEqualTo(4.5));
+    expect(contrast(AppColors.starlight, AppColors.midnight), greaterThanOrEqualTo(4.5));
+  });
+
+  test('Pill buttons and chips', () {
+    final shape = buildAppTheme().filledButtonTheme.style!.shape!.resolve({});
+    expect(shape, isA<StadiumBorder>());
+  });
+
+  test('Motion tokens: one curve, three durations (spec §8)', () {
+    expect(AppDurations.fast, const Duration(milliseconds: 160));
+    expect(AppDurations.base, const Duration(milliseconds: 280));
+    expect(AppDurations.slow, const Duration(milliseconds: 480));
+    expect(AppCurves.standard, const Cubic(.22, .8, .24, 1));
   });
 
   test('Raw colour: only the theme file contains colour hex literals', () {
