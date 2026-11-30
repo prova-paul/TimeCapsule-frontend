@@ -24,7 +24,7 @@ class FakeDrafts implements CapsuleEditorRepository {
   final deleted = <String>[];
   Object? failNextSave;
   Object? fetchError;
-  CapsuleDraft stored = const CapsuleDraft(id: 'c1', status: 'draft', title: 'For future me', category: Category.personal, message: 'Hello');
+  CapsuleDraft stored = const CapsuleDraft(id: 'c1', status: 'draft', title: 'For future me', category: Category.personal, message: 'Hello', ownerName: 'Rina');
 
   @override
   Future<CapsuleDraft> fetch(String id) async {
@@ -38,7 +38,7 @@ class FakeDrafts implements CapsuleEditorRepository {
       throw e;
     }
     saved.add(input);
-    return stored = CapsuleDraft(id: 'c1', status: 'draft', title: input.title, category: input.category, customLabel: input.customLabel, message: input.message, openingDate: input.openingDate, recipient: stored.recipient);
+    return stored = CapsuleDraft(id: 'c1', status: 'draft', title: input.title, category: input.category, customLabel: input.customLabel, message: input.message, openingDate: input.openingDate, recipient: stored.recipient, ownerName: stored.ownerName);
   }
 
   @override
@@ -67,7 +67,7 @@ class FakeDrafts implements CapsuleEditorRepository {
   Future<void> seal(String id) async {
     if (sealError != null) throw sealError!;
     sealCalls++;
-    stored = CapsuleDraft(id: id, status: 'sealed', title: stored.title, openingDate: stored.openingDate, recipient: stored.recipient);
+    stored = CapsuleDraft(id: id, status: 'sealed', title: stored.title, openingDate: stored.openingDate, recipient: stored.recipient, ownerName: stored.ownerName);
   }
 
   final added = <String>[];
@@ -382,6 +382,21 @@ void main() {
       expect(drafts.sealCalls, 0);
     });
 
+    testWidgets('Invite Message: after sealing for someone else, a "Let Sam know" panel with copyable text and no title or date', (tester) async {
+      drafts.stored = drafts.stored.copyWith(recipient: const Recipient(isSelf: false, name: 'Sam', email: 'sam@example.com'));
+      await start(tester, '/capsules/c1/edit');
+      await tapSeal(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Seal'));
+      await tester.pumpAndSettle();
+      expect(find.text('Let Sam know'), findsOneWidget);
+      final text = tester.widget<SelectableText>(find.byType(SelectableText)).data!;
+      expect(text, startsWith("Hi Sam, I've sealed a TimeCapsule message for you. It will open on a date I picked. To read it when it opens, sign up with this email: sam@example.com"));
+      expect(text, contains('/sign-up'));
+      expect(text, endsWith('— Rina'));
+      expect(text, isNot(contains('For future me')));
+      expect(find.widgetWithText(FilledButton, 'Copy invite'), findsOneWidget);
+    });
+
     testWidgets('Missing fields: the editor marks each one', (tester) async {
       drafts.sealError = const ValidationError('MISSING_FIELDS', ['cover', 'message']);
       await start(tester, '/capsules/c1/edit');
@@ -400,6 +415,7 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Seal'));
       await tester.pumpAndSettle();
       expect(drafts.sealCalls, 1);
+      expect(find.textContaining('know'), findsNothing); // Self-addressed: no Invite Message panel
       expect(find.textContaining('This capsule is sealed'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Save draft'), findsNothing);
       expect(find.byType(TextField), findsNothing);

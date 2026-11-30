@@ -19,6 +19,7 @@ CapsuleDraft draftFromJson(Map<String, dynamic> j) => CapsuleDraft(
       customLabel: j['customLabel'] as String?,
       message: j['message'] as String?,
       coverUrl: j['coverUrl'] as String?,
+      ownerName: j['ownerName'] as String?,
       photos: [for (final p in (j['photos'] as List?) ?? const []) photoFromJson(p as Map<String, dynamic>)],
       openingDate: switch (j['openingDate']) {
         final String d => DateTime.parse(d),

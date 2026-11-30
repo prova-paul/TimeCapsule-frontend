@@ -60,6 +60,7 @@ class CapsuleDraft {
     this.coverUrl,
     this.openingDate,
     this.photos = const [],
+    this.ownerName,
   });
 
   final String id;
@@ -78,6 +79,9 @@ class CapsuleDraft {
 
   final List<PhotoItem> photos;
 
+  /// For the Invite Message.
+  final String? ownerName;
+
   bool get isSealed => status == 'sealed';
 
   CapsuleDraft copyWith({Object? recipient = _keep, Object? coverUrl = _keep, List<PhotoItem>? photos}) => CapsuleDraft(
@@ -91,6 +95,7 @@ class CapsuleDraft {
         coverUrl: identical(coverUrl, _keep) ? this.coverUrl : coverUrl as String?,
         openingDate: openingDate,
         photos: photos ?? this.photos,
+        ownerName: ownerName,
       );
 }
 

@@ -21,6 +21,8 @@ CapsuleDetails capsuleDetailsFromJson(Map<String, dynamic> j) {
     sealed: j['status'] == 'sealed',
     unlocked: j['unlocked'] as bool,
     message: j['message'] as String?,
+    ownerName: j['ownerName'] as String?,
+    recipientIsSelf: recipient?['isSelf'] == true,
   );
 }
 

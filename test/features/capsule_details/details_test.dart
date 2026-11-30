@@ -27,6 +27,7 @@ CapsuleDetails locked({bool isOwner = false, Duration unlockIn = const Duration(
       coverUrl: null,
       recipientName: 'Sam',
       recipientEmail: isOwner ? 'sam@example.com' : null,
+      ownerName: 'Rina',
       isOwner: isOwner,
       sealed: true,
       unlocked: false,
@@ -215,6 +216,22 @@ void main() {
       await tester.tap(find.widgetWithText(TextButton, 'Retry'));
       await tester.pumpAndSettle();
       expect(details.deleted, ['c1']);
+    });
+  });
+
+  group('Invite Message panel (#19)', () {
+    testWidgets('Reopen later: the Owner of a Capsule addressed to someone else opens the panel again', (tester) async {
+      details = FakeDetails(locked(isOwner: true));
+      await start(tester);
+      await tester.tap(find.widgetWithText(TextButton, 'Let Sam know'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectableText), findsOneWidget);
+      expect(tester.widget<SelectableText>(find.byType(SelectableText)).data, endsWith('— Rina'));
+    });
+
+    testWidgets('Not offered to the Recipient, nor for a Self-addressed Capsule', (tester) async {
+      await start(tester);
+      expect(find.text('Let Sam know'), findsNothing);
     });
   });
 }

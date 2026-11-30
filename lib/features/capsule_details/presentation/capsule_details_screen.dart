@@ -8,6 +8,7 @@ import '../../../core/time/clock.dart';
 import '../../../core/widgets/capsule_card.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/countdown.dart';
+import '../../../core/widgets/invite_message.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../domain/capsule_details_repository.dart';
 import '../providers.dart';
@@ -106,6 +107,15 @@ class _LockedState extends ConsumerState<_Locked> {
             if (left != null) Countdown(remaining: left.isNegative ? Duration.zero : left),
             const SizedBox(height: AppSpacing.lg),
             Text('The message and photos stay hidden until then.', style: text.bodyMedium),
+            // Reopen later (spec: Invite Message after sealing); never for a Self-addressed Capsule.
+            if (d.isOwner && !d.recipientIsSelf && d.recipientName != null && d.recipientEmail != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () => showInviteDialog(context, ref, recipientName: d.recipientName!, recipientEmail: d.recipientEmail!, ownerName: d.ownerName ?? ''),
+                  child: Text('Let ${d.recipientName} know'),
+                ),
+              ),
             if (d.isOwner) _DeleteAction(details: d),
           ],
         ),

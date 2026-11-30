@@ -14,6 +14,8 @@ class CapsuleDetails {
     required this.sealed,
     required this.unlocked,
     this.message,
+    this.ownerName,
+    this.recipientIsSelf = false,
   });
 
   final String id;
@@ -33,6 +35,10 @@ class CapsuleDetails {
 
   /// Present only once the server says the content is readable.
   final String? message;
+
+  /// For the Invite Message.
+  final String? ownerName;
+  final bool recipientIsSelf;
 }
 
 abstract interface class CapsuleDetailsRepository {

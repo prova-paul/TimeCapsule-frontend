@@ -10,6 +10,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/capsule_card.dart';
 import '../../../core/widgets/character_counter.dart';
 import '../../../core/widgets/confirm_dialog.dart';
+import '../../../core/widgets/invite_message.dart';
 import '../domain/capsule_draft.dart';
 import 'draft_controller.dart';
 
@@ -261,6 +262,10 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
       _error = error;
       _sealed = error == null || error is NotDraftError;
     });
+    if (error == null && _recipient == _RecipientChoice.someoneElse) {
+      await showInviteDialog(context, ref,
+          recipientName: _recipientName.text.trim(), recipientEmail: other!, ownerName: ref.read(draftControllerProvider(widget.id)).value?.ownerName ?? widget.initial?.ownerName ?? '');
+    }
   }
 
   Future<void> _writeWithAi() async {
