@@ -42,6 +42,15 @@ void main() {
     expect(contrast(AppColors.starlight, AppColors.midnight), greaterThanOrEqualTo(4.5));
   });
 
+  test('Lora Italic 400 is bundled and registered; nothing is fetched at runtime (C-05)', () {
+    expect(File('assets/fonts/Lora-Italic.ttf').existsSync(), isTrue);
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    expect(pubspec, contains('assets/fonts/Lora-Italic.ttf'));
+    expect(RegExp(r'Lora-Italic\.ttf\s*\n\s*style: italic').hasMatch(pubspec), isTrue);
+    expect(scriptTextStyle.fontFamily, 'Lora');
+    expect(scriptTextStyle.fontStyle, FontStyle.italic);
+  });
+
   test('Pill buttons and chips', () {
     final shape = buildAppTheme().filledButtonTheme.style!.shape!.resolve({});
     expect(shape, isA<StadiumBorder>());

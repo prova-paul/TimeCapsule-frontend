@@ -91,7 +91,6 @@ class _SideRail extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unread = ref.watch(unreadCountProvider).value ?? 0;
-    final text = Theme.of(context).textTheme;
     return Container(
       key: const Key('side-rail'),
       width: 232,
@@ -110,7 +109,7 @@ class _SideRail extends ConsumerWidget {
         const Spacer(),
         ExcludeSemantics(
           child: Text('A little piece of today, for tomorrow. ♡',
-              textAlign: TextAlign.center, style: text.titleMedium!.copyWith(color: AppColors.petal, fontStyle: FontStyle.italic, fontWeight: FontWeight.w400)),
+              textAlign: TextAlign.center, style: scriptTextStyle.copyWith(color: AppColors.petal)),
         ),
       ]),
     );

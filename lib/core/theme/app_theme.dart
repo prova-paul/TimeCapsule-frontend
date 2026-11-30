@@ -158,6 +158,9 @@ const List<ContrastPairing> contrastPairings = [
 TextStyle _style(String family, double size, double height, FontWeight weight, [Color color = AppColors.text]) =>
     TextStyle(fontFamily: family, fontSize: size, height: height / size, fontWeight: weight, color: color);
 
+/// Script lines: taglines, salutations, quotes (bundled Lora Italic 400, C-05).
+final scriptTextStyle = _style(AppFonts.serif, 18, 26, FontWeight.w400).copyWith(fontStyle: FontStyle.italic);
+
 /// The reading style for an Unlocked Message.
 final messageTextStyle = _style(AppFonts.serif, 18, 30, FontWeight.w400);
 

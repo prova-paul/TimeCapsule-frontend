@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   TestWidgetsFlutterBinding.ensureInitialized();
   const fonts = {
-    'Lora': ['Lora-Regular.ttf', 'Lora-Medium.ttf'],
+    'Lora': ['Lora-Regular.ttf', 'Lora-Medium.ttf', 'Lora-Italic.ttf'],
     'Inter': ['Inter-Regular.ttf', 'Inter-Medium.ttf', 'Inter-SemiBold.ttf'],
   };
   for (final MapEntry(key: family, value: files) in fonts.entries) {

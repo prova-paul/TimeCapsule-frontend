@@ -129,7 +129,7 @@ class Polaroid extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, AppSpacing.lg),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, spacing: AppSpacing.md, children: [
                 AspectRatio(aspectRatio: 1, child: ClipRRect(borderRadius: const BorderRadius.all(Radius.circular(2)), child: child)),
-                Text(caption, textAlign: TextAlign.right, style: Theme.of(context).textTheme.titleMedium!.copyWith(fontStyle: FontStyle.italic, fontWeight: FontWeight.w400)),
+                Text(caption, textAlign: TextAlign.right, style: scriptTextStyle.copyWith(color: AppColors.heading)),
               ]),
             ),
           ),
