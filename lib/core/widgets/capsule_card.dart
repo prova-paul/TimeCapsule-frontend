@@ -39,15 +39,19 @@ class CapsuleCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ClipRRect(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
-                child: AspectRatio(aspectRatio: AppSizes.coverAspect, child: cover ?? const CoverPlaceholder()),
+              // Inset cover with its own rounded corners, as on the board.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.sm, AppSpacing.sm, 0),
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.all(Radius.circular(AppRadius.control)),
+                  child: AspectRatio(aspectRatio: AppSizes.coverAspect, child: cover ?? const CoverPlaceholder()),
+                ),
               ),
               Padding(
-                padding: const EdgeInsets.all(AppSpacing.lg),
+                padding: const EdgeInsets.all(AppSpacing.md),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: AppSpacing.sm,
+                  spacing: AppSpacing.xs,
                   children: [
                     Wrap(
                       spacing: AppSpacing.sm,
@@ -55,8 +59,8 @@ class CapsuleCard extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [StatusBadge(status: status), ?countdown],
                     ),
-                    Text(title, style: text.titleMedium),
-                    Text(metadata, style: text.labelMedium),
+                    Text(title, style: text.titleMedium, maxLines: 2, overflow: TextOverflow.ellipsis),
+                    Text(metadata, style: text.labelMedium, maxLines: 2, overflow: TextOverflow.ellipsis),
                   ],
                 ),
               ),

@@ -177,4 +177,25 @@ void main() {
       expect(timeline.queries.last.$1.status, DisplayStatus.unlocked);
     });
   });
+
+  group('Timeline restyle (#33)', () {
+    testWidgets('The hero banner\'s Create a capsule opens the editor', (tester) async {
+      await start(tester);
+      expect(find.text('Your memories deserve a place in time.'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Create a capsule'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsWidgets); // the New capsule editor
+    });
+
+    testWidgets('Phones show two cards per row', (tester) async {
+      timeline = FakeTimeline([for (var i = 0; i < 4; i++) draft(i)]);
+      await start(tester);
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+      final first = tester.getTopLeft(find.text('Draft 0'));
+      final second = tester.getTopLeft(find.text('Draft 1'));
+      expect(second.dy, closeTo(first.dy, 1));
+      expect(second.dx, greaterThan(first.dx));
+    });
+  });
 }

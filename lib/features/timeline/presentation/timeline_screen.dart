@@ -8,6 +8,7 @@ import '../../../core/theme/breakpoints.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/widgets/capsule_card.dart';
 import '../../../core/widgets/countdown.dart';
+import '../../../core/widgets/decor.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../domain/timeline_repository.dart';
 import 'timeline_controllers.dart';
@@ -27,11 +28,6 @@ class TimelineScreen extends ConsumerWidget {
     final pad = screenPaddingFor(width);
 
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.go('/capsules/new'),
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('New capsule'),
-      ),
       body: NotificationListener<ScrollNotification>(
         onNotification: (n) {
           if (n.metrics.extentAfter < 400) ref.read(timelineProvider.notifier).loadMore();
@@ -39,6 +35,10 @@ class TimelineScreen extends ConsumerWidget {
         },
         child: CustomScrollView(
           slivers: [
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(pad, AppSpacing.md, pad, 0),
+              sliver: SliverToBoxAdapter(child: _Banner(compact: width < compactMax)),
+            ),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(pad, AppSpacing.xl, pad, AppSpacing.lg),
               sliver: SliverToBoxAdapter(child: _Toolbar(prefs: prefs, filters: filters)),
@@ -60,10 +60,11 @@ class TimelineScreen extends ConsumerWidget {
                         : SliverGrid.builder(
                             key: const Key('timeline-grid'),
                             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: columnsFor(width),
-                              mainAxisSpacing: AppSpacing.xl,
-                              crossAxisSpacing: AppSpacing.xl,
-                              mainAxisExtent: 320,
+                              // Phones keep two compact cards per row (C-19).
+                              crossAxisCount: width < compactMax ? 2 : columnsFor(width),
+                              mainAxisSpacing: width < compactMax ? AppSpacing.md : AppSpacing.xl,
+                              crossAxisSpacing: width < compactMax ? AppSpacing.md : AppSpacing.xl,
+                              mainAxisExtent: width < compactMax ? 260 : 320,
                             ),
                             itemCount: value.items.length,
                             itemBuilder: (_, i) => _Card(value.items[i]),
@@ -230,5 +231,63 @@ class _LiveCountdown extends ConsumerWidget {
     final now = ref.watch(clockProvider).value ?? DateTime.now();
     final left = unlockAt.difference(now);
     return Countdown(remaining: left.isNegative ? Duration.zero : left);
+  }
+}
+
+/// Board-style hero (C-19): headline with the rose last line, illustration, Create a capsule.
+class _Banner extends StatelessWidget {
+  const _Banner({required this.compact});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return ClipRRect(
+      borderRadius: const BorderRadius.all(Radius.circular(AppRadius.dialog)),
+      child: DecoratedBox(
+        decoration: const BoxDecoration(gradient: AppGradients.blush, boxShadow: AppShadows.card),
+        child: SizedBox(
+          height: compact ? 220 : 280,
+          child: Stack(children: [
+            const Positioned.fill(
+              child: Align(alignment: Alignment.centerRight, child: FractionallySizedBox(widthFactor: .55, heightFactor: 1, child: SunsetScene())),
+            ),
+            // Fades the scene into the blush so the text stays on a plain background.
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: [AppColors.secondary, AppColors.secondary, AppColors.secondary.withValues(alpha: 0)], stops: const [0, .45, .7]),
+                ),
+              ),
+            ),
+            Positioned(top: -30, right: -40, child: FlowerSpray(size: compact ? 120 : 170, mirror: true)),
+            Padding(
+              padding: EdgeInsets.all(compact ? AppSpacing.lg : AppSpacing.xxl),
+              child: FractionallySizedBox(
+                widthFactor: compact ? .66 : .55,
+                alignment: Alignment.centerLeft,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, spacing: AppSpacing.md, children: [
+                  Text.rich(
+                    const TextSpan(children: [
+                      TextSpan(text: 'Your memories deserve a place '),
+                      TextSpan(text: 'in time.', style: TextStyle(color: AppColors.primary)),
+                    ]),
+                    style: (compact ? text.titleLarge : text.headlineMedium)!.copyWith(fontSize: compact ? 24 : 38, height: 1.12),
+                  ),
+                  if (!compact) Text('Capture, save and revisit your special moments.', style: text.bodyMedium),
+                  FilledButton.icon(
+                    onPressed: () => context.go('/capsules/new'),
+                    iconAlignment: IconAlignment.end,
+                    icon: const Icon(Icons.arrow_forward_rounded),
+                    label: const Text('Create a capsule'),
+                  ),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 }
