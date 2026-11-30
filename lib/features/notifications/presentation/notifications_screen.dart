@@ -41,8 +41,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   trailing: n.openingDate == null ? null : Text(dates.formatFullDate(n.openingDate!), style: text.labelMedium),
                   onTap: () async {
                     await controller.markRead(n);
-                    // shortcut: opens the editor's view until Capsule Details (#16) exists.
-                    if (context.mounted) context.go('/capsules/${n.capsuleId}/edit');
+                    if (context.mounted) context.go('/capsules/${n.capsuleId}');
                   },
                 ),
               if (value.nextCursor != null) Center(child: TextButton(onPressed: controller.loadMore, child: const Text('Load more'))),

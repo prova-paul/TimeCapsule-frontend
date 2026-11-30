@@ -5,6 +5,8 @@ import 'package:time_capsule/core/api/session.dart';
 import 'package:time_capsule/core/errors/app_error.dart';
 import 'package:time_capsule/core/files/image_picker.dart';
 import 'package:time_capsule/core/routing/app_router.dart';
+import 'package:time_capsule/features/capsule_details/domain/capsule_details_repository.dart';
+import 'package:time_capsule/features/capsule_details/providers.dart';
 import 'package:time_capsule/features/capsule_editor/providers.dart';
 import 'package:time_capsule/features/notifications/domain/notifications_repository.dart';
 import 'package:time_capsule/features/notifications/providers.dart';
@@ -61,6 +63,12 @@ class NoDrafts implements CapsuleEditorRepository {
   dynamic noSuchMethod(Invocation invocation) => Future<Never>.error(const NotFoundError());
 }
 
+/// Every Capsule is hidden, so opening one shows the same "Capsule not found".
+class NoDetails implements CapsuleDetailsRepository {
+  @override
+  Future<CapsuleDetails> fetch(String id) => Future.error(const NotFoundError());
+}
+
 void main() {
   late FakeNotifications notes;
 
@@ -74,6 +82,7 @@ void main() {
         profileRepositoryProvider.overrideWithValue(FakeProfiles()),
         notificationsRepositoryProvider.overrideWithValue(notes),
         capsuleEditorRepositoryProvider.overrideWithValue(NoDrafts()),
+        capsuleDetailsRepositoryProvider.overrideWithValue(NoDetails()),
         initialLocationProvider.overrideWithValue(location),
       ],
       child: const TimeCapsuleApp(),

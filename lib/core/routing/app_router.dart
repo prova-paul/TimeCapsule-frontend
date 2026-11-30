@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/ai_assistant/presentation/assistant_screen.dart';
 import '../../features/auth/presentation/check_email_screen.dart';
+import '../../features/capsule_details/presentation/capsule_details_screen.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
 import '../../features/auth/presentation/landing_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
@@ -75,6 +76,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/notifications', builder: (_, _) => const NotificationsScreen()),
           GoRoute(path: '/capsules/new', builder: (_, _) => const EditorScreen()),
           GoRoute(path: '/capsules/:id/edit', builder: (_, s) => EditorScreen(id: s.pathParameters['id'])),
+          GoRoute(path: '/capsules/:id', builder: (_, s) => CapsuleDetailsScreen(id: s.pathParameters['id']!)),
         ],
       ),
       // Pushed by the editor; pops with the chosen text.

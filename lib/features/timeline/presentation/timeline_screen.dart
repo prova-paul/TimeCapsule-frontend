@@ -191,8 +191,7 @@ class _Card extends ConsumerWidget {
       metadata: [if (item.role == CapsuleRole.received) 'Received', category, date].join(' · '),
       countdown: waiting && item.unlockAt != null ? _LiveCountdown(item.unlockAt!) : null,
       cover: item.coverUrl == null ? null : Image.network(item.coverUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const CoverPlaceholder()),
-      // shortcut: every card opens the editor's view until Capsule Details (#16) exists.
-      onTap: () => context.go('/capsules/${item.id}/edit'),
+      onTap: () => context.go(item.displayStatus == DisplayStatus.draft ? '/capsules/${item.id}/edit' : '/capsules/${item.id}'),
     );
   }
 }
