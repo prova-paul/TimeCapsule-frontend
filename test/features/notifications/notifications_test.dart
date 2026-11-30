@@ -101,7 +101,7 @@ void main() {
   testWidgets('The bell shows the unread count when the app opens', (tester) async {
     await start(tester, '/settings');
     expect(find.bySemanticsLabel('Notifications, 2 unread'), findsOneWidget);
-    expect(find.text('2'), findsOneWidget);
+    expect(find.text('2'), findsNWidgets(2)); // on the bell and in the side rail
   });
 
   testWidgets('List item: type, title and Opening Date only, newest first as served', (tester) async {
