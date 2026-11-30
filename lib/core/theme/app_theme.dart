@@ -52,6 +52,12 @@ abstract final class AppArt {
   static const hillNear = Color(0xFF93587A);
   static const ground = Color(0xFF5A3350);
   static const silhouette = Color(0xFF2F1B2E);
+  static const sandLight = Color(0xFFFBC7D7);
+  static const wood = Color(0xFFD9A58E);
+  static const glass = Color(0x33FFFFFF);
+  static const glow = Color(0x66F7A8C4);
+  static const dawnMid = Color(0xFF6E4A6E);
+  static const dawnEnd = Color(0xFFF6C9D6);
 }
 
 abstract final class AppSpacing {

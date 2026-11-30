@@ -136,3 +136,101 @@ class Polaroid extends StatelessWidget {
         ),
       );
 }
+
+/// The large glass hourglass with pink sand (splash, Locked). The glow breathes only when motion is allowed (C-04).
+class GlowingHourglass extends StatefulWidget {
+  const GlowingHourglass({super.key, this.size = 160});
+
+  final double size;
+
+  @override
+  State<GlowingHourglass> createState() => _GlowingHourglassState();
+}
+
+class _GlowingHourglassState extends State<GlowingHourglass> with SingleTickerProviderStateMixin {
+  late final _glow = AnimationController(vsync: this, duration: const Duration(milliseconds: 2500), value: 1);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _glow.stop();
+      _glow.value = 1;
+    } else if (!_glow.isAnimating) {
+      _glow.repeat(reverse: true, min: .6);
+    }
+  }
+
+  @override
+  void dispose() {
+    _glow.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: SizedBox(
+          width: widget.size,
+          height: widget.size * 1.3,
+          child: AnimatedBuilder(
+            animation: _glow,
+            builder: (_, _) => CustomPaint(painter: _HourglassPainter(_glow.value)),
+          ),
+        ),
+      );
+}
+
+class _HourglassPainter extends CustomPainter {
+  _HourglassPainter(this.glow);
+
+  final double glow;
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final w = s.width, h = s.height, cx = w / 2;
+    canvas.drawCircle(Offset(cx, h * .55), w * .55,
+        Paint()..shader = RadialGradient(colors: [AppArt.glow.withValues(alpha: AppArt.glow.a * glow), AppArt.glow.withValues(alpha: 0)]).createShader(Rect.fromCircle(center: Offset(cx, h * .55), radius: w * .55)));
+    final glass = Path()
+      ..moveTo(w * .26, h * .12)
+      ..cubicTo(w * .26, h * .38, w * .47, h * .42, w * .47, h * .5)
+      ..cubicTo(w * .47, h * .58, w * .26, h * .62, w * .26, h * .88)
+      ..lineTo(w * .74, h * .88)
+      ..cubicTo(w * .74, h * .62, w * .53, h * .58, w * .53, h * .5)
+      ..cubicTo(w * .53, h * .42, w * .74, h * .38, w * .74, h * .12)
+      ..close();
+    canvas.drawPath(glass, Paint()..color = AppArt.glass);
+    final sand = Paint()..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [AppArt.sandLight, AppColors.primary]).createShader(Offset.zero & s);
+    canvas.drawPath(
+        Path()
+          ..moveTo(w * .31, h * .2)
+          ..lineTo(w * .69, h * .2)
+          ..cubicTo(w * .68, h * .36, w * .54, h * .42, w * .5, h * .47)
+          ..cubicTo(w * .46, h * .42, w * .32, h * .36, w * .31, h * .2)
+          ..close(),
+        sand);
+    canvas.drawPath(
+        Path()
+          ..moveTo(w * .29, h * .86)
+          ..cubicTo(w * .32, h * .72, w * .46, h * .68, w * .5, h * .65)
+          ..cubicTo(w * .54, h * .68, w * .68, h * .72, w * .71, h * .86)
+          ..close(),
+        sand);
+    canvas.drawLine(Offset(cx, h * .47), Offset(cx, h * .66), Paint()
+      ..color = AppArt.sandLight
+      ..strokeWidth = w * .012);
+    canvas.drawPath(glass, Paint()
+      ..color = AppColors.secondary.withValues(alpha: .8)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * .012);
+    final wood = Paint()..color = AppArt.wood;
+    for (final y in [h * .05, h * .88]) {
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * .18, y, w * .64, h * .07), Radius.circular(w * .03)), wood);
+    }
+    for (final x in [w * .2, w * .77]) {
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, h * .1, w * .03, h * .8), Radius.circular(w * .015)), wood);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _HourglassPainter old) => old.glow != glow;
+}

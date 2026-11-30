@@ -80,7 +80,12 @@ void main() {
   late FakeDetails details;
   DateTime Function() device = () => serverNow;
 
-  Future<void> start(WidgetTester tester, [String location = '/capsules/c1']) async {
+  // Motion is off by default so pumpAndSettle can finish; the motion tests switch it on.
+  var reduceMotion = true;
+
+  Future<void> start(WidgetTester tester, [String location = '/capsules/c1', bool settle = true]) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(disableAnimations: reduceMotion);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     tester.view.physicalSize = const Size(1280, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -97,10 +102,17 @@ void main() {
       ],
       child: const TimeCapsuleApp(),
     ));
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
   }
 
   setUp(() {
+    reduceMotion = true;
     details = FakeDetails(locked());
     device = () => serverNow;
   });
@@ -112,7 +124,7 @@ void main() {
     final local = serverNow.add(const Duration(hours: 3)).toLocal();
     expect(find.textContaining('Opens on ${const DefaultMaterialLocalizations().formatFullDate(local)}'), findsOneWidget);
     expect(find.textContaining(local.timeZoneName), findsOneWidget); // local time with the zone name
-    expect(find.text('Opens in 3h 0m 0s'), findsOneWidget);
+    expect(find.bySemanticsLabel('Opens in 3h 0m 0s'), findsOneWidget);
     expect(find.text('Upcoming'), findsOneWidget); // within 30 days (ADR-0002)
     expect(find.textContaining('Message'), findsNothing);
   });
@@ -126,7 +138,7 @@ void main() {
   testWidgets('Wrong device clock: 2 hours fast, the countdown still shows the true remaining time', (tester) async {
     device = () => serverNow.add(const Duration(hours: 2));
     await start(tester);
-    expect(find.text('Opens in 3h 0m 0s'), findsOneWidget);
+    expect(find.bySemanticsLabel('Opens in 3h 0m 0s'), findsOneWidget);
   });
 
   testWidgets('At zero the view reloads and lets the server decide', (tester) async {
@@ -154,7 +166,7 @@ void main() {
       expect(message.style!.fontSize, 18);
       expect(message.style!.height! * message.style!.fontSize!, closeTo(30, 0.01));
       expect(tester.getSize(find.byKey(const Key('reading-column'))).width, lessThanOrEqualTo(680));
-      expect(find.textContaining('Opens in'), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('^Opens in')), findsNothing);
     });
 
     testWidgets('The first view reports "opened" once; the server keeps the first time', (tester) async {
@@ -169,7 +181,7 @@ void main() {
       await start(tester);
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Opens in 3h'), findsOneWidget); // the true time left, not "opened"
+      expect(find.bySemanticsLabel(RegExp('^Opens in 3h')), findsOneWidget); // the true time left, not "opened"
       expect(details.fetches, 1); // no early reload
       expect(details.opens, isEmpty);
     });
@@ -256,6 +268,46 @@ void main() {
       await tester.tap(find.text('Sunrise at the top'));
       await tester.pumpAndSettle();
       expect(find.text('Cold and worth it'), findsOneWidget);
+    });
+  });
+
+  group('Capsule Details restyle (#35)', () {
+    testWidgets('Locked: a Midnight hero with Days : Hours : Mins tiles showing the time left (C-15)', (tester) async {
+      details = FakeDetails(locked(unlockIn: const Duration(days: 2, hours: 5, minutes: 7)));
+      await start(tester);
+      final hero = find.byKey(const Key('locked-hero'));
+      expect(hero, findsOneWidget);
+      for (final (value, unit) in [('2', 'Days'), ('05', 'Hours'), ('07', 'Mins')]) {
+        expect(find.descendant(of: hero, matching: find.text(value)), findsOneWidget);
+        expect(find.descendant(of: hero, matching: find.text(unit)), findsOneWidget);
+      }
+      expect(find.text('Until then, keep dreaming… ♡'), findsOneWidget);
+    });
+
+    testWidgets('Unlocked: the first open plays the night-to-dawn transition, then the letter (C-16)', (tester) async {
+      reduceMotion = false;
+      details = FakeDetails(opened());
+      await start(tester, '/capsules/c1', false);
+      expect(find.byKey(const Key('dawn-transition')), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('dawn-transition')), findsNothing); // gone after 1.2 s
+      expect(find.byKey(const Key('letter-card')), findsOneWidget);
+    });
+
+    testWidgets('Locked: the hourglass glow loops only while motion is allowed (C-04)', (tester) async {
+      reduceMotion = false;
+      await start(tester, '/capsules/c1', false);
+      expect(tester.hasRunningAnimations, isTrue);
+    });
+
+    testWidgets('Reduced motion: no transition and no looping glow run', (tester) async {
+      details = FakeDetails(opened());
+      await start(tester);
+      expect(find.byKey(const Key('dawn-transition')), findsNothing);
+      expect(find.byKey(const Key('letter-card')), findsOneWidget);
+      details = FakeDetails(locked());
+      await start(tester);
+      expect(tester.hasRunningAnimations, isFalse);
     });
   });
 }
