@@ -108,7 +108,7 @@ class _SideRail extends ConsumerWidget {
           ),
         const Spacer(),
         ExcludeSemantics(
-          child: Text('A little piece of today, for tomorrow. ♡',
+          child: Text('A little piece of today, for tomorrow.',
               textAlign: TextAlign.center, style: scriptTextStyle.copyWith(color: AppColors.petal)),
         ),
       ]),

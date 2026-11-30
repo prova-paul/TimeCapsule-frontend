@@ -8,5 +8,5 @@ test('A verify link opens the Verify screen', async ({ page }) => {
 
 test('A private page sends a signed-out visitor to Log in', async ({ page }) => {
   await page.goto('/settings');
-  await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 });

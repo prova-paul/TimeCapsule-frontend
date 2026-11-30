@@ -42,7 +42,7 @@ class LandingScreen extends StatelessWidget {
     final photo = ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 380),
       child: Stack(clipBehavior: Clip.none, children: [
-        const Polaroid(caption: 'A little piece of today, for tomorrow. ♡', child: SunsetScene()),
+        const Polaroid(caption: 'A little piece of today, for tomorrow.', child: SunsetScene()),
         Positioned(top: -60, right: -70, child: FlowerSpray(size: wide ? 190 : 130, mirror: true)),
         Positioned(bottom: -30, left: -70, child: FlowerSpray(size: wide ? 170 : 120)),
       ]),

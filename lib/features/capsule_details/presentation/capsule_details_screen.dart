@@ -111,7 +111,7 @@ class _LockedState extends ConsumerState<_Locked> {
                     child: _Tiles(left.isNegative ? Duration.zero : left),
                   ),
                 ],
-                Text('Until then, keep dreaming… ♡', style: scriptTextStyle.copyWith(color: AppColors.petal)),
+                Text('Until then, keep dreaming…', style: scriptTextStyle.copyWith(color: AppColors.petal)),
               ]),
             ),
             const SizedBox(height: AppSpacing.xl),

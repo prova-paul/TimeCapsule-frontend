@@ -281,7 +281,7 @@ void main() {
         expect(find.descendant(of: hero, matching: find.text(value)), findsOneWidget);
         expect(find.descendant(of: hero, matching: find.text(unit)), findsOneWidget);
       }
-      expect(find.text('Until then, keep dreaming… ♡'), findsOneWidget);
+      expect(find.text('Until then, keep dreaming…'), findsOneWidget);
     });
 
     testWidgets('Unlocked: the first open plays the night-to-dawn transition, then the letter (C-16)', (tester) async {
