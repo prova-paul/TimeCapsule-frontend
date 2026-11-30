@@ -269,7 +269,7 @@ void main() {
 
   group('Recipient', () {
     Future<void> chooseSomeoneElse(WidgetTester tester, {String name = '', String email = ''}) async {
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Someone else'));
+      await tester.tap(find.text('Someone else'));
       await tester.pump();
       await tester.enterText(field('Recipient name'), name);
       await tester.enterText(field('Recipient email'), email);
@@ -315,10 +315,10 @@ void main() {
     testWidgets('Switch to Myself, then clear', (tester) async {
       drafts.stored = drafts.stored.copyWith(recipient: const Recipient(isSelf: false, name: 'Sam', email: 'sam@example.com'));
       await start(tester, '/capsules/c1/edit');
-      expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Someone else')).selected, isTrue);
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Myself'));
+      expect(tester.getSemantics(find.text('Someone else')), isSemantics(isChecked: true));
+      await tester.tap(find.text('Myself'));
       await save(tester);
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Not yet'));
+      await tester.tap(find.text('Not yet'));
       await save(tester);
       expect(drafts.recipientCalls, ['self', 'clear']);
     });
@@ -514,7 +514,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Future<void> generate(WidgetTester tester, {String button = 'Generate'}) async {
+    Future<void> generate(WidgetTester tester, {String button = 'Generate message'}) async {
       await tester.tap(find.widgetWithText(FilledButton, button));
       await tester.pumpAndSettle();
     }
@@ -566,5 +566,32 @@ void main() {
         expect(find.widgetWithText(TextButton, 'Write it myself'), findsOneWidget);
       });
     }
+  });
+
+  group('Editor restyle (#34)', () {
+    testWidgets('Saving shows a "Saved." toast and keeps the inline status (C-24)', (tester) async {
+      await start(tester, '/capsules/c1/edit');
+      await tester.tap(find.widgetWithText(FilledButton, 'Save draft'));
+      await tester.pumpAndSettle();
+      expect(find.text('Saved.'), findsNWidgets(2)); // inline live region + toast
+      expect(find.byType(SnackBar), findsOneWidget);
+    });
+
+    testWidgets('Recipient is chosen with radio buttons', (tester) async {
+      await start(tester, '/capsules/c1/edit');
+      expect(find.byType(RadioGroup<Object?>), findsNothing); // typed group below
+      expect(find.byWidgetPredicate((w) => w is RadioListTile), findsNWidgets(3));
+      await tester.tap(find.text('Someone else'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, 'Recipient email'), findsOneWidget);
+    });
+
+    testWidgets('Wide screens put the cover on the left and the words on the right', (tester) async {
+      await start(tester, '/capsules/c1/edit');
+      final cover = tester.getRect(find.byKey(const Key('editor-cover')));
+      final title = tester.getRect(find.widgetWithText(TextField, 'Title'));
+      expect(title.left, greaterThan(cover.right));
+      expect(title.top, lessThan(cover.bottom));
+    });
   });
 }

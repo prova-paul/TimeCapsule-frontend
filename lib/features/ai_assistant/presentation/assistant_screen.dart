@@ -70,6 +70,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                 spacing: AppSpacing.lg,
                 children: [
                   Semantics(header: true, child: Text('Write with AI', style: text.headlineMedium)),
+                  Text('Let us help you express your feelings for the future you.', style: text.bodyMedium!.copyWith(color: AppColors.textSecondary)),
                   ValueListenableBuilder(
                     valueListenable: _description,
                     builder: (context, value, _) => TextField(
@@ -83,9 +84,10 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                       ),
                     ),
                   ),
-                  Text('Tone', style: text.labelMedium),
+                  Text('Choose a tone', style: text.labelMedium),
                   Wrap(
                     spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
                     children: [
                       for (final t in Tone.values) ChoiceChip(label: Text(t.label), selected: _tone == t, onSelected: (_) => setState(() => _tone = t)),
                     ],
@@ -95,19 +97,31 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                   if (state.isLoading) const LinearProgressIndicator(),
                   if (state.error case final error?) Semantics(liveRegion: true, child: Text(messageFor(error), style: text.bodyMedium!.copyWith(color: AppColors.error))),
                   if (generation != null) ...[
+                    // A letter-style preview, as on the board.
                     DecoratedBox(
-                      decoration: const BoxDecoration(color: AppColors.secondary, borderRadius: BorderRadius.all(Radius.circular(AppRadius.card))),
-                      child: Padding(padding: const EdgeInsets.all(AppSpacing.lg), child: Text(generation.text, style: messageTextStyle)),
+                      decoration: const BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.all(Radius.circular(AppRadius.card)), boxShadow: AppShadows.card),
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpacing.xl),
+                        child: Column(spacing: AppSpacing.md, children: [
+                          Text('Your message preview', style: text.labelMedium),
+                          Text(generation.text, textAlign: TextAlign.center, style: messageTextStyle.copyWith(fontStyle: FontStyle.italic)),
+                        ]),
+                      ),
                     ),
                     Text('${generation.remainingToday} left today', style: text.labelMedium),
                   ],
+                  if (generation == null)
+                    FilledButton.icon(
+                      onPressed: state.isLoading ? null : _generate,
+                      icon: const Icon(Icons.auto_awesome_rounded),
+                      label: const Text('Generate message'),
+                    ),
                   Wrap(
                     spacing: AppSpacing.sm,
                     runSpacing: AppSpacing.sm,
+                    alignment: WrapAlignment.center,
                     children: [
-                      if (generation == null)
-                        FilledButton(onPressed: state.isLoading ? null : _generate, child: const Text('Generate'))
-                      else ...[
+                      if (generation != null) ...[
                         FilledButton(onPressed: () => context.pop(generation.text), child: const Text('Use this message')),
                         TextButton(onPressed: state.isLoading ? null : _generate, child: const Text('Regenerate')),
                       ],
