@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/breakpoints.dart';
 import '../../../core/widgets/decor.dart';
+import '../../../core/widgets/reveal.dart';
 
 /// Landing (§6.2): hero, How it works, closing invitation. Nav has no Features/Pricing/FAQ (C-07).
 class LandingScreen extends StatelessWidget {
@@ -65,9 +66,9 @@ class LandingScreen extends StatelessWidget {
                   ]),
                   SizedBox(height: wide ? AppSpacing.xxxxl : AppSpacing.xxl),
                   if (wide)
-                    Row(spacing: AppSpacing.xxxl, children: [Expanded(child: copy), Expanded(child: Center(child: photo))])
+                    Row(spacing: AppSpacing.xxxl, children: [Expanded(child: Reveal(child: copy)), Expanded(child: Center(child: Reveal(index: 3, child: photo)))])
                   else ...[
-                    copy,
+                    Reveal(child: copy),
                     const SizedBox(height: AppSpacing.xxxl),
                     Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl), child: photo),
                   ],

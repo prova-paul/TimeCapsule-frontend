@@ -31,8 +31,42 @@
 
   <title>TimeCapsule</title>
   <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#25234A">
+  <!-- Splash (C-06): inline style is allowed by the CSP; no external hosts. It only appears if
+       loading takes longer than 400 ms, never pads the load, and is skipped under reduced motion. -->
+  <style>
+    @font-face { font-family: Lora; src: url(assets/assets/fonts/Lora-Medium.ttf); font-weight: 500; font-display: swap; }
+    #splash { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; text-align: center;
+      background: radial-gradient(90% 60% at 50% 62%, #4A3A72 0%, #2C2852 45%, #1E1C3E 100%); color: #fff;
+      opacity: 0; animation: tc-in 280ms cubic-bezier(.22,.8,.24,1) 400ms forwards; transition: opacity 280ms, transform 280ms; }
+    #splash.done { opacity: 0 !important; transform: scale(1.03); pointer-events: none; }
+    #splash h1 { font: 500 38px/46px Lora, Georgia, serif; margin: 14px 0 6px; letter-spacing: -.5px; }
+    #splash p { font: italic 400 19px/26px Lora, Georgia, serif; color: #F7C9D8; margin: 0; }
+    #splash svg { width: 120px; height: 156px; margin-top: 26px; }
+    #splash .glow { transform-origin: 60px 84px; animation: tc-glow 2.5s ease-in-out infinite alternate; }
+    #splash .sand-top { transform-box: fill-box; transform-origin: 50% 100%; animation: tc-drain 3s cubic-bezier(.4,0,.6,1) forwards; }
+    @keyframes tc-in { to { opacity: 1; } }
+    @keyframes tc-glow { from { opacity: .6; } to { opacity: 1; } }
+    @keyframes tc-drain { to { transform: scaleY(.2); } }
+    @media (prefers-reduced-motion: reduce) { #splash { display: none; } }
+  </style>
 </head>
 <body>
+  <div id="splash" aria-hidden="true">
+    <div>
+      <h1>TimeCapsule</h1>
+      <p>Capture today, cherish forever.</p>
+      <svg viewBox="0 0 120 156">
+        <defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FBC7D7"/><stop offset="1" stop-color="#CC3A6C"/></linearGradient>
+          <radialGradient id="g"><stop offset="0" stop-color="#F7A8C4" stop-opacity=".55"/><stop offset="1" stop-color="#F7A8C4" stop-opacity="0"/></radialGradient></defs>
+        <circle class="glow" cx="60" cy="84" r="66" fill="url(#g)"/>
+        <path d="M31 19c0 34 25 40 25 59s-25 25-25 59h58c0-34-25-40-25-59s25-25 25-59z" fill="rgba(255,255,255,.18)" stroke="#FDEEF3" stroke-width="1.6"/>
+        <path class="sand-top" d="M37 31h46c-2 22-17 30-23 42-6-12-21-20-23-42z" fill="url(#s)"/>
+        <path d="M35 135c3-20 20-27 25-31 5 4 22 11 25 31z" fill="url(#s)"/>
+        <rect x="22" y="8" width="76" height="11" rx="5" fill="#D9A58E"/><rect x="22" y="137" width="76" height="11" rx="5" fill="#D9A58E"/>
+      </svg>
+    </div>
+  </div>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
@@ -41,6 +75,7 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <script src="splash.js"></script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

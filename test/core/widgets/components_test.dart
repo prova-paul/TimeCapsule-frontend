@@ -5,6 +5,7 @@ import 'package:time_capsule/core/widgets/capsule_card.dart';
 import 'package:time_capsule/core/widgets/character_counter.dart';
 import 'package:time_capsule/core/widgets/confirm_dialog.dart';
 import 'package:time_capsule/core/widgets/countdown.dart';
+import 'package:time_capsule/core/widgets/reveal.dart';
 import 'package:time_capsule/core/widgets/status_badge.dart';
 
 Widget host(Widget child, {double textScale = 1}) => MaterialApp(
@@ -82,5 +83,26 @@ void main() {
   testWidgets('Buttons have 48 px targets', (tester) async {
     await tester.pumpWidget(host(FilledButton(onPressed: () {}, child: const Text('Go'))));
     expect(tester.getSize(find.byType(FilledButton)).height, greaterThanOrEqualTo(48));
+  });
+
+  group('Entrance motion (#37)', () {
+    Widget app({required bool reduce}) => MaterialApp(
+          home: MediaQuery(data: MediaQueryData(disableAnimations: reduce), child: const Reveal(child: Text('Hello'))),
+        );
+
+    testWidgets('Content rises in once when motion is allowed', (tester) async {
+      await tester.pumpWidget(app(reduce: false));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.hasRunningAnimations, isTrue);
+      await tester.pumpAndSettle();
+      expect(tester.hasRunningAnimations, isFalse);
+      expect(find.text('Hello'), findsOneWidget);
+    });
+
+    testWidgets('With reduced motion the entrance animation does not run', (tester) async {
+      await tester.pumpWidget(app(reduce: true));
+      expect(tester.hasRunningAnimations, isFalse);
+      expect(tester.widget<Opacity>(find.ancestor(of: find.text('Hello'), matching: find.byType(Opacity)).first).opacity, 1);
+    });
   });
 }

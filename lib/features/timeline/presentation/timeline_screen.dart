@@ -9,6 +9,7 @@ import '../../../core/time/clock.dart';
 import '../../../core/widgets/capsule_card.dart';
 import '../../../core/widgets/countdown.dart';
 import '../../../core/widgets/decor.dart';
+import '../../../core/widgets/reveal.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../domain/timeline_repository.dart';
 import 'timeline_controllers.dart';
@@ -37,7 +38,7 @@ class TimelineScreen extends ConsumerWidget {
           slivers: [
             SliverPadding(
               padding: EdgeInsets.fromLTRB(pad, AppSpacing.md, pad, 0),
-              sliver: SliverToBoxAdapter(child: _Banner(compact: width < compactMax)),
+              sliver: SliverToBoxAdapter(child: Reveal(child: _Banner(compact: width < compactMax))),
             ),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(pad, AppSpacing.xl, pad, AppSpacing.lg),
@@ -67,7 +68,7 @@ class TimelineScreen extends ConsumerWidget {
                               mainAxisExtent: width < compactMax ? 260 : 320,
                             ),
                             itemCount: value.items.length,
-                            itemBuilder: (_, i) => _Card(value.items[i]),
+                            itemBuilder: (_, i) => Reveal(index: i, child: _Card(value.items[i])),
                           ),
                   ),
                 ],
