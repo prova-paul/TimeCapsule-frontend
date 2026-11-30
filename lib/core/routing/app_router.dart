@@ -14,6 +14,7 @@ import '../../features/capsule_editor/presentation/editor_screen.dart';
 import '../../features/notifications/presentation/notification_bell.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/profile/presentation/profile_settings_screen.dart';
+import '../../features/timeline/presentation/timeline_screen.dart';
 import '../api/session.dart';
 
 // The router is the one place that composes features; features still never import each other.
@@ -22,7 +23,7 @@ import '../api/session.dart';
 final initialLocationProvider = Provider<String>((ref) => '/');
 
 const _publicPaths = {'/', '/sign-up', '/check-email', '/verify', '/login', '/forgot-password', '/reset-password'};
-const _signedInHome = '/settings'; // shortcut: becomes /timeline with #14
+const _signedInHome = '/timeline';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final changes = ValueNotifier(0);
@@ -61,6 +62,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           appBar: AppBar(
             title: const Text('TimeCapsule'),
             actions: [
+              IconButton(tooltip: 'Timeline', onPressed: () => context.go('/timeline'), icon: const Icon(Icons.home_rounded)),
               const NotificationBell(),
               IconButton(tooltip: 'Profile settings', onPressed: () => context.go('/settings'), icon: const Icon(Icons.person_rounded)),
             ],
@@ -68,6 +70,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           body: child,
         ),
         routes: [
+          GoRoute(path: '/timeline', builder: (_, _) => const TimelineScreen()),
           GoRoute(path: '/settings', builder: (_, _) => const ProfileSettingsScreen()),
           GoRoute(path: '/notifications', builder: (_, _) => const NotificationsScreen()),
           GoRoute(path: '/capsules/new', builder: (_, _) => const EditorScreen()),

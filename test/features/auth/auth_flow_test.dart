@@ -10,6 +10,8 @@ import 'package:time_capsule/features/auth/domain/auth_repository.dart';
 import 'package:time_capsule/features/auth/providers.dart';
 import 'package:time_capsule/features/profile/domain/profile_repository.dart';
 import 'package:time_capsule/features/profile/providers.dart';
+import 'package:time_capsule/features/timeline/domain/timeline_repository.dart';
+import 'package:time_capsule/features/timeline/providers.dart';
 import 'package:time_capsule/main.dart';
 
 class FakeAuth implements AuthRepository {
@@ -72,6 +74,12 @@ class FakeProfiles implements ProfileRepository {
   Future<List<String>> timeZones() async => const ['Asia/Dhaka', 'UTC'];
 }
 
+/// Empty Timeline so the signed-in home renders without the network.
+class EmptyTimeline implements TimelineRepository {
+  @override
+  Future<TimelinePage> page(TimelineQuery query, {String? cursor}) async => const TimelinePage(items: []);
+}
+
 void main() {
   late FakeAuth auth;
   late FakeSessionApi session;
@@ -84,6 +92,7 @@ void main() {
       overrides: [
         authRepositoryProvider.overrideWithValue(auth),
         sessionApiProvider.overrideWithValue(session),
+        timelineRepositoryProvider.overrideWithValue(EmptyTimeline()),
         profileRepositoryProvider.overrideWithValue(FakeProfiles()),
         browserTimeZoneProvider.overrideWithValue('Asia/Dhaka'),
         initialLocationProvider.overrideWithValue(location),
@@ -146,13 +155,15 @@ void main() {
     });
   }
 
-  testWidgets('Login lands signed in; Log out from Profile Settings ends the session', (tester) async {
+  testWidgets('Login lands on the Timeline; Log out from Profile Settings ends the session', (tester) async {
     await start(tester, location: '/login');
     await fill(tester, 'Email', 'rina@example.com');
     await fill(tester, 'Password', 'secret123');
     await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
     await tester.pumpAndSettle();
-    expect(find.text('Profile settings'), findsOneWidget);
+    expect(find.text('Your capsules'), findsOneWidget); // the Timeline is the signed-in home (#14)
+    await tester.tap(find.byTooltip('Profile settings'));
+    await tester.pumpAndSettle();
     expect(find.text('rina@example.com'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(TextButton, 'Log out'));

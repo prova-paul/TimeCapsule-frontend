@@ -1,0 +1,144 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:time_capsule/core/api/session.dart';
+import 'package:time_capsule/core/routing/app_router.dart';
+import 'package:time_capsule/features/capsule_editor/providers.dart';
+import 'package:time_capsule/features/notifications/providers.dart';
+import 'package:time_capsule/features/profile/providers.dart';
+import 'package:time_capsule/features/timeline/domain/timeline_repository.dart';
+import 'package:time_capsule/features/timeline/providers.dart';
+import 'package:time_capsule/main.dart';
+
+import '../notifications/notifications_test.dart' show FakeNotifications, FakeProfiles, NoDrafts, SignedIn;
+
+TimelineItem draft(int i, {String? title, String? category = 'personal', String? customLabel, DateTime? openingDate}) => TimelineItem(
+      id: 'c$i',
+      title: title ?? 'Draft $i',
+      category: category,
+      customLabel: customLabel,
+      openingDate: openingDate,
+      displayStatus: DisplayStatus.draft,
+      role: CapsuleRole.created,
+    );
+
+class FakeTimeline implements TimelineRepository {
+  FakeTimeline(this.items);
+
+  final List<TimelineItem> items;
+  final queries = <(TimelineQuery, String?)>[];
+
+  @override
+  Future<TimelinePage> page(TimelineQuery query, {String? cursor}) async {
+    queries.add((query, cursor));
+    final start = cursor == null ? 0 : int.parse(cursor);
+    final end = (start + 20).clamp(0, items.length);
+    return TimelinePage(items: items.sublist(start, end), nextCursor: end < items.length ? '$end' : null);
+  }
+}
+
+/// Stands in for browser storage; survives a rebuilt app like a reload does.
+class MemoryPrefs implements ViewPrefsStore {
+  ViewPrefs saved = const ViewPrefs();
+
+  @override
+  ViewPrefs read() => saved;
+
+  @override
+  void write(ViewPrefs prefs) => saved = prefs;
+}
+
+void main() {
+  late FakeTimeline timeline;
+  late MemoryPrefs prefs;
+
+  Future<void> start(WidgetTester tester, [String location = '/timeline']) async {
+    tester.view.physicalSize = const Size(1280, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ProviderScope(
+      key: UniqueKey(),
+      overrides: [
+        sessionApiProvider.overrideWithValue(SignedIn()),
+        profileRepositoryProvider.overrideWithValue(FakeProfiles()),
+        notificationsRepositoryProvider.overrideWithValue(FakeNotifications()),
+        capsuleEditorRepositoryProvider.overrideWithValue(NoDrafts()),
+        timelineRepositoryProvider.overrideWithValue(timeline),
+        viewPrefsStoreProvider.overrideWithValue(prefs),
+        initialLocationProvider.overrideWithValue(location),
+      ],
+      child: const TimeCapsuleApp(),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  setUp(() {
+    timeline = FakeTimeline([
+      draft(1, title: 'Grad', category: 'other', customLabel: 'Graduation', openingDate: DateTime(2031, 6, 20)),
+      draft(2, title: 'Birthday', category: 'celebration'),
+    ]);
+    prefs = MemoryPrefs();
+  });
+
+  testWidgets('After login the Owner lands on the Timeline and sees Drafts as cards', (tester) async {
+    await start(tester, '/login');
+    expect(find.text('Your capsules'), findsOneWidget);
+    expect(find.text('Grad'), findsOneWidget);
+    expect(find.text('Birthday'), findsOneWidget);
+    expect(find.text('Draft'), findsNWidgets(2)); // the Draft badge on each card
+  });
+
+  testWidgets('Custom Label shown: Other with "Graduation" shows "Graduation" and the Opening Date', (tester) async {
+    await start(tester);
+    expect(find.text('Graduation · Opens Jun 20, 2031'), findsOneWidget);
+    expect(find.text('Celebration · No opening date yet'), findsOneWidget);
+  });
+
+  testWidgets('Sort, Category and role choices go to the server', (tester) async {
+    await start(tester);
+    expect(timeline.queries.last.$1.sort, TimelineSort.soonest);
+    await tester.tap(find.text('Recently created'));
+    await tester.pumpAndSettle();
+    expect(timeline.queries.last.$1.sort, TimelineSort.recent);
+
+    await tester.tap(find.byTooltip('Category'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Other').last);
+    await tester.pumpAndSettle();
+    expect(timeline.queries.last.$1.category, 'other');
+
+    await tester.tap(find.byTooltip('Role'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Received').last);
+    await tester.pumpAndSettle();
+    expect(timeline.queries.last.$1.role, CapsuleRole.received);
+  });
+
+  testWidgets('20 per page; scrolling to the end loads the next page', (tester) async {
+    timeline = FakeTimeline([for (var i = 0; i < 25; i++) draft(i)]);
+    await start(tester);
+    expect(timeline.queries, hasLength(1));
+    await tester.scrollUntilVisible(find.text('Draft 24'), 400, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    expect(timeline.queries.last.$2, '20');
+    expect(find.text('Draft 24'), findsOneWidget);
+  });
+
+  testWidgets('Reload keeps list/grid and sort', (tester) async {
+    await start(tester);
+    await tester.tap(find.byTooltip('List view'));
+    await tester.tap(find.text('Recently created'));
+    await tester.pumpAndSettle();
+
+    await start(tester); // a rebuilt app with the same browser storage, like a reload
+    expect(timeline.queries.last.$1.sort, TimelineSort.recent);
+    expect(find.byKey(const Key('timeline-list')), findsOneWidget);
+  });
+
+  testWidgets('Empty Timeline invites the first capsule', (tester) async {
+    timeline = FakeTimeline([]);
+    await start(tester);
+    expect(find.text('No capsules yet.'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Create your first capsule'), findsOneWidget);
+  });
+}

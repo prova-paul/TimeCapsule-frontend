@@ -1,0 +1,68 @@
+/// Derived on the server from the database clock (ADR-0002); checked in this order.
+enum DisplayStatus { draft, unlocked, upcoming, sealed }
+
+enum CapsuleRole { created, received }
+
+enum TimelineSort { soonest, recent }
+
+enum TimelineView { grid, list }
+
+/// One card's worth of metadata; never Message or Photo content.
+class TimelineItem {
+  const TimelineItem({
+    required this.id,
+    this.title,
+    this.category,
+    this.customLabel,
+    this.openingDate,
+    this.unlockAt,
+    this.coverUrl,
+    required this.displayStatus,
+    required this.role,
+  });
+
+  final String id;
+  final String? title;
+  final String? category;
+  final String? customLabel;
+  final DateTime? openingDate;
+  final DateTime? unlockAt;
+  final String? coverUrl;
+  final DisplayStatus displayStatus;
+  final CapsuleRole role;
+}
+
+/// Filters and sort sent to the server; null means "all".
+class TimelineQuery {
+  const TimelineQuery({this.status, this.category, this.role, this.sort = TimelineSort.soonest});
+
+  final DisplayStatus? status;
+  final String? category;
+  final CapsuleRole? role;
+  final TimelineSort sort;
+}
+
+class TimelinePage {
+  const TimelinePage({required this.items, this.nextCursor});
+
+  final List<TimelineItem> items;
+  final String? nextCursor;
+}
+
+abstract interface class TimelineRepository {
+  /// 20 per page (spec: Filter, sort and paginate).
+  Future<TimelinePage> page(TimelineQuery query, {String? cursor});
+}
+
+/// The list/grid and sort choices kept in browser storage (spec: View choices remembered).
+class ViewPrefs {
+  const ViewPrefs({this.view = TimelineView.grid, this.sort = TimelineSort.soonest});
+
+  final TimelineView view;
+  final TimelineSort sort;
+}
+
+abstract interface class ViewPrefsStore {
+  ViewPrefs read();
+  void write(ViewPrefs prefs);
+}

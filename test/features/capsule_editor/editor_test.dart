@@ -15,6 +15,8 @@ import 'package:time_capsule/features/ai_assistant/providers.dart';
 import 'package:time_capsule/features/capsule_editor/providers.dart';
 import 'package:time_capsule/features/profile/domain/profile_repository.dart';
 import 'package:time_capsule/features/profile/providers.dart';
+import 'package:time_capsule/features/timeline/domain/timeline_repository.dart';
+import 'package:time_capsule/features/timeline/providers.dart';
 import 'package:time_capsule/main.dart';
 
 class FakeDrafts implements CapsuleEditorRepository {
@@ -150,6 +152,12 @@ class FakeProfiles implements ProfileRepository {
   Future<List<String>> timeZones() async => const ['UTC'];
 }
 
+/// Empty Timeline so the signed-in home renders without the network.
+class EmptyTimeline implements TimelineRepository {
+  @override
+  Future<TimelinePage> page(TimelineQuery query, {String? cursor}) async => const TimelinePage(items: []);
+}
+
 void main() {
   late FakeDrafts drafts;
   late FakeAi ai;
@@ -164,6 +172,7 @@ void main() {
       overrides: [
         sessionApiProvider.overrideWithValue(SignedIn()),
         profileRepositoryProvider.overrideWithValue(FakeProfiles()),
+        timelineRepositoryProvider.overrideWithValue(EmptyTimeline()),
         capsuleEditorRepositoryProvider.overrideWithValue(drafts),
         aiRepositoryProvider.overrideWithValue(ai),
         imagePickerProvider.overrideWithValue(() async => picked),
@@ -249,7 +258,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pumpAndSettle();
     expect(drafts.deleted, ['c1']);
-    expect(find.text('Profile settings'), findsOneWidget);
+    expect(find.text('Your capsules'), findsOneWidget);
   });
 
   testWidgets('A Draft that is not yours shows "Capsule not found"', (tester) async {
