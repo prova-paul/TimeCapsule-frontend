@@ -9,6 +9,9 @@ import 'package:time_capsule/features/capsule_details/domain/capsule_details_rep
 import 'package:time_capsule/features/capsule_details/providers.dart';
 import 'package:time_capsule/features/notifications/providers.dart';
 import 'package:time_capsule/features/profile/providers.dart';
+import 'package:time_capsule/features/timeline/providers.dart';
+
+import '../capsule_editor/editor_test.dart' show EmptyTimeline;
 import 'package:time_capsule/main.dart';
 
 import '../notifications/notifications_test.dart' show FakeNotifications, FakeProfiles, SignedIn;
@@ -48,6 +51,14 @@ class FakeDetails implements CapsuleDetailsRepository {
   final AppError? error;
   var fetches = 0;
   final opens = <String>[];
+  final deleted = <String>[];
+  AppError? deleteError;
+
+  @override
+  Future<void> deletePermanently(String id) async {
+    if (deleteError != null) throw deleteError!;
+    deleted.add(id);
+  }
 
   @override
   Future<void> markOpened(String id) async => opens.add(id);
@@ -74,6 +85,7 @@ void main() {
         profileRepositoryProvider.overrideWithValue(FakeProfiles()),
         notificationsRepositoryProvider.overrideWithValue(FakeNotifications()),
         capsuleDetailsRepositoryProvider.overrideWithValue(details),
+        timelineRepositoryProvider.overrideWithValue(EmptyTimeline()),
         deviceNowProvider.overrideWithValue(() => device()),
         serverTimeSourceProvider.overrideWithValue(() async => serverNow),
         initialLocationProvider.overrideWithValue(location),
@@ -155,6 +167,54 @@ void main() {
       expect(find.textContaining('Opens in 3h'), findsOneWidget); // the true time left, not "opened"
       expect(details.fetches, 1); // no early reload
       expect(details.opens, isEmpty);
+    });
+  });
+
+  group('Permanent delete (#18)', () {
+    Future<void> confirmTwice(WidgetTester tester) async {
+      await tester.tap(find.widgetWithText(TextButton, 'Delete permanently'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('This can\'t be undone. Sam will lose access, and the message, photos and cover are deleted.'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete forever'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Only the Owner sees the action', (tester) async {
+      await start(tester);
+      expect(find.text('Delete permanently'), findsNothing);
+    });
+
+    testWidgets('A second confirmation comes first; cancelling it deletes nothing', (tester) async {
+      details = FakeDetails(locked(isOwner: true));
+      await start(tester);
+      await tester.tap(find.widgetWithText(TextButton, 'Delete permanently'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.pumpAndSettle();
+      expect(details.deleted, isEmpty);
+    });
+
+    testWidgets('After both confirmations the Capsule is deleted and the Timeline opens', (tester) async {
+      details = FakeDetails(locked(isOwner: true));
+      await start(tester);
+      await confirmTwice(tester);
+      expect(details.deleted, ['c1']);
+      expect(find.text('Capsule deleted.'), findsOneWidget);
+    });
+
+    testWidgets('A failed delete says it did not finish and offers a retry; the generic text for an unknown error', (tester) async {
+      details = FakeDetails(locked(isOwner: true))..deleteError = const UnknownError();
+      await start(tester);
+      await confirmTwice(tester);
+      expect(find.text('The delete did not finish. Something went wrong. Please try again.'), findsOneWidget);
+      details.deleteError = null;
+      await tester.tap(find.widgetWithText(TextButton, 'Retry'));
+      await tester.pumpAndSettle();
+      expect(details.deleted, ['c1']);
     });
   });
 }

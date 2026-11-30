@@ -70,6 +70,9 @@ class NoDetails implements CapsuleDetailsRepository {
 
   @override
   Future<void> markOpened(String id) async {}
+
+  @override
+  Future<void> deletePermanently(String id) async {}
 }
 
 void main() {

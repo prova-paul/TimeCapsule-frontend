@@ -6,6 +6,7 @@ import '../../../core/errors/app_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/widgets/capsule_card.dart';
+import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/countdown.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../domain/capsule_details_repository.dart';
@@ -105,6 +106,7 @@ class _LockedState extends ConsumerState<_Locked> {
             if (left != null) Countdown(remaining: left.isNegative ? Duration.zero : left),
             const SizedBox(height: AppSpacing.lg),
             Text('The message and photos stay hidden until then.', style: text.bodyMedium),
+            if (d.isOwner) _DeleteAction(details: d),
           ],
         ),
       ),
@@ -159,9 +161,83 @@ class _UnlockedState extends ConsumerState<_Unlocked> {
             if (d.openingDate != null) Text('Opened on ${MaterialLocalizations.of(context).formatFullDate(d.openingDate!)}', style: text.bodyMedium),
             const SizedBox(height: AppSpacing.xl),
             Text(d.message ?? '', style: messageTextStyle),
+            if (d.isOwner) _DeleteAction(details: d),
           ],
         ),
       ),
     );
   }
+}
+
+/// Permanent delete with a second confirmation; a failure says so and offers a retry (BR-02, G-10).
+class _DeleteAction extends ConsumerStatefulWidget {
+  const _DeleteAction({required this.details});
+
+  final CapsuleDetails details;
+
+  @override
+  ConsumerState<_DeleteAction> createState() => _DeleteActionState();
+}
+
+class _DeleteActionState extends ConsumerState<_DeleteAction> {
+  Object? _error;
+  var _busy = false;
+
+  Future<void> _confirmAndDelete() async {
+    final d = widget.details;
+    final first = await showConfirmDialog(context,
+        title: 'Delete this capsule permanently?', message: 'It is sealed, so this is the only way to remove it.', confirmLabel: 'Continue');
+    if (!first || !mounted) return;
+    final who = d.recipientName == null ? 'The recipient' : d.recipientName!;
+    final second = await showConfirmDialog(context,
+        title: 'Are you sure?',
+        message: "This can't be undone. $who will lose access, and the message, photos and cover are deleted.",
+        confirmLabel: 'Delete forever',
+        destructive: true);
+    if (second && mounted) await _delete();
+  }
+
+  Future<void> _delete() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(capsuleDetailsRepositoryProvider).deletePermanently(widget.details.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Capsule deleted.')));
+      context.go('/timeline');
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = e;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: AppSpacing.xxl),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppSpacing.sm,
+          children: [
+            if (_error != null)
+              Semantics(
+                liveRegion: true,
+                child: Text('The delete did not finish. ${messageFor(_error!)}', style: const TextStyle(color: AppColors.error)),
+              ),
+            Wrap(spacing: AppSpacing.sm, children: [
+              if (_error != null) TextButton(onPressed: _busy ? null : _delete, child: const Text('Retry')),
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: AppColors.error),
+                onPressed: _busy ? null : _confirmAndDelete,
+                child: const Text('Delete permanently'),
+              ),
+            ]),
+          ],
+        ),
+      );
 }

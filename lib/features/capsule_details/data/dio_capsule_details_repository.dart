@@ -43,4 +43,8 @@ class DioCapsuleDetailsRepository implements CapsuleDetailsRepository {
 
   @override
   Future<void> markOpened(String id) => _call(() => _dio.post<void>('/capsules/$id/opened'));
+
+  @override
+  Future<void> deletePermanently(String id) =>
+      _call(() => _dio.post<void>('/capsules/$id/delete-permanently', data: {'confirmPermanent': true}));
 }

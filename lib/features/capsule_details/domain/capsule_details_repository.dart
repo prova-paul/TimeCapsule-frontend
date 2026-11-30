@@ -40,4 +40,7 @@ abstract interface class CapsuleDetailsRepository {
 
   /// First view after unlock (spec: First opened is recorded); the server keeps the first time.
   Future<void> markOpened(String id);
+
+  /// Owner only; always sends the second-confirmation flag the server requires.
+  Future<void> deletePermanently(String id);
 }
