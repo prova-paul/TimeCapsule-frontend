@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:time_capsule/core/api/session.dart';
 import 'package:time_capsule/core/routing/app_router.dart';
+import 'package:time_capsule/core/time/clock.dart';
 import 'package:time_capsule/features/capsule_editor/providers.dart';
 import 'package:time_capsule/features/notifications/providers.dart';
 import 'package:time_capsule/features/profile/providers.dart';
@@ -48,6 +49,11 @@ class MemoryPrefs implements ViewPrefsStore {
   void write(ViewPrefs prefs) => saved = prefs;
 }
 
+final now = DateTime.utc(2026, 12, 1, 12);
+
+TimelineItem sealedItem(String title, DisplayStatus status, Duration unlockIn, {CapsuleRole role = CapsuleRole.created}) => TimelineItem(
+      id: title, title: title, category: 'personal', openingDate: now.add(unlockIn), unlockAt: now.add(unlockIn), displayStatus: status, role: role);
+
 void main() {
   late FakeTimeline timeline;
   late MemoryPrefs prefs;
@@ -65,6 +71,7 @@ void main() {
         capsuleEditorRepositoryProvider.overrideWithValue(NoDrafts()),
         timelineRepositoryProvider.overrideWithValue(timeline),
         viewPrefsStoreProvider.overrideWithValue(prefs),
+        clockProvider.overrideWith((ref) => Stream.value(now)),
         initialLocationProvider.overrideWithValue(location),
       ],
       child: const TimeCapsuleApp(),
@@ -140,5 +147,34 @@ void main() {
     await start(tester);
     expect(find.text('No capsules yet.'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Create your first capsule'), findsOneWidget);
+  });
+
+  group('Sealed states (#15)', () {
+    testWidgets('Opens in 10 days: Upcoming badge and the Countdown; received Capsules show as received', (tester) async {
+      timeline = FakeTimeline([
+        sealedItem('Soon', DisplayStatus.upcoming, const Duration(days: 10)),
+        sealedItem('For me from Sam', DisplayStatus.sealed, const Duration(days: 60), role: CapsuleRole.received),
+        sealedItem('Opened', DisplayStatus.unlocked, const Duration(days: -3)),
+      ]);
+      await start(tester);
+      expect(find.text('Upcoming'), findsOneWidget);
+      expect(find.text('Opens in 10d 0h 0m'), findsOneWidget);
+      expect(find.text('Opens in 60d 0h 0m'), findsOneWidget);
+      expect(find.textContaining('Received'), findsOneWidget);
+      expect(find.text('Unlocked'), findsOneWidget);
+      expect(find.textContaining('Opens in -'), findsNothing); // no countdown once unlocked
+    });
+
+    testWidgets('The status filter covers all four statuses', (tester) async {
+      await start(tester);
+      await tester.tap(find.byTooltip('Status'));
+      await tester.pumpAndSettle();
+      for (final label in ['All statuses', 'Draft', 'Sealed', 'Upcoming', 'Unlocked']) {
+        expect(find.widgetWithText(PopupMenuItem<DisplayStatus?>, label), findsOneWidget);
+      }
+      await tester.tap(find.widgetWithText(PopupMenuItem<DisplayStatus?>, 'Unlocked'));
+      await tester.pumpAndSettle();
+      expect(timeline.queries.last.$1.status, DisplayStatus.unlocked);
+    });
   });
 }

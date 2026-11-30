@@ -5,7 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/breakpoints.dart';
+import '../../../core/time/clock.dart';
 import '../../../core/widgets/capsule_card.dart';
+import '../../../core/widgets/countdown.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../domain/timeline_repository.dart';
 import 'timeline_controllers.dart';
@@ -117,6 +119,12 @@ class _Toolbar extends ConsumerWidget {
               showSelectedIcon: false,
               onSelectionChanged: (s) => view.set(sort: s.single),
             ),
+            _Menu<DisplayStatus?>(
+              tooltip: 'Status',
+              label: filters.status == null ? 'All statuses' : _statusLabel(filters.status!),
+              options: {null: 'All statuses', for (final s in [DisplayStatus.draft, DisplayStatus.sealed, DisplayStatus.upcoming, DisplayStatus.unlocked]) s: _statusLabel(s)},
+              onSelected: f.setStatus,
+            ),
             _Menu<String?>(
               tooltip: 'Category',
               label: filters.category == null ? 'All categories' : _categories[filters.category]!,
@@ -165,19 +173,23 @@ class _Menu<T> extends StatelessWidget {
       );
 }
 
-class _Card extends StatelessWidget {
+String _statusLabel(DisplayStatus s) => BadgeStatus.values.byName(s.name).label;
+
+class _Card extends ConsumerWidget {
   const _Card(this.item);
 
   final TimelineItem item;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final waiting = item.displayStatus == DisplayStatus.sealed || item.displayStatus == DisplayStatus.upcoming;
     final category = item.category == 'other' && (item.customLabel?.isNotEmpty ?? false) ? item.customLabel! : _categories[item.category] ?? 'No category';
     final date = item.openingDate == null ? 'No opening date yet' : 'Opens ${MaterialLocalizations.of(context).formatShortDate(item.openingDate!)}';
     return CapsuleCard(
       title: (item.title?.isNotEmpty ?? false) ? item.title! : 'Untitled capsule',
       status: BadgeStatus.values.byName(item.displayStatus.name),
-      metadata: '$category · $date',
+      metadata: [if (item.role == CapsuleRole.received) 'Received', category, date].join(' · '),
+      countdown: waiting && item.unlockAt != null ? _LiveCountdown(item.unlockAt!) : null,
       cover: item.coverUrl == null ? null : Image.network(item.coverUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const CoverPlaceholder()),
       // shortcut: every card opens the editor's view until Capsule Details (#16) exists.
       onTap: () => context.go('/capsules/${item.id}/edit'),
@@ -206,4 +218,18 @@ class _Empty extends ConsumerWidget {
                 ],
         ),
       );
+}
+
+/// Re-renders with the clock; never shows a negative time.
+class _LiveCountdown extends ConsumerWidget {
+  const _LiveCountdown(this.unlockAt);
+
+  final DateTime unlockAt;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = ref.watch(clockProvider).value ?? DateTime.now();
+    final left = unlockAt.difference(now);
+    return Countdown(remaining: left.isNegative ? Duration.zero : left);
+  }
 }
