@@ -5,6 +5,7 @@ import '../../../core/api/session.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/files/image_picker.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/password_field.dart';
 import '../../../core/widgets/character_counter.dart';
 import '../domain/profile_repository.dart';
 import '../providers.dart';
@@ -35,7 +36,7 @@ class ProfileSettingsScreen extends ConsumerWidget {
                     AsyncError(:final error) => Text(messageFor(error)),
                     _ => const Center(child: CircularProgressIndicator()),
                   },
-                  const _PasswordForm(),
+                  const _PasswordRow(),
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton(onPressed: () => ref.read(sessionProvider.notifier).logout(), child: const Text('Log out')),
@@ -106,18 +107,19 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpacing.md,
       children: [
-        Row(
-          spacing: AppSpacing.md,
+        Column(
+          spacing: AppSpacing.sm,
           children: [
             CircleAvatar(
-              radius: AppSpacing.xxl,
+              radius: AppSpacing.xxxl,
               backgroundColor: AppColors.secondary,
               foregroundImage: widget.profile.avatarUrl == null ? null : NetworkImage(widget.profile.avatarUrl!),
               // Expired or blocked URL: fall back to the initial.
               onForegroundImageError: widget.profile.avatarUrl == null ? null : (_, _) {},
               child: ExcludeSemantics(child: Text(widget.profile.fullName.characters.firstOrNull?.toUpperCase() ?? '')),
             ),
-            TextButton(onPressed: _pickAvatar, child: const Text('Change photo')),
+            TextButton.icon(onPressed: _pickAvatar, icon: const Icon(Icons.photo_camera_rounded), label: const Text('Change photo')),
+            Text(widget.profile.fullName, style: text.titleLarge),
           ],
         ),
         Text('Email', style: text.labelMedium),
@@ -152,14 +154,47 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
   }
 }
 
-class _PasswordForm extends ConsumerStatefulWidget {
-  const _PasswordForm();
+/// "Change password" opens a dialog (C-18); the result shows on the page.
+class _PasswordRow extends StatefulWidget {
+  const _PasswordRow();
 
   @override
-  ConsumerState<_PasswordForm> createState() => _PasswordFormState();
+  State<_PasswordRow> createState() => _PasswordRowState();
 }
 
-class _PasswordFormState extends ConsumerState<_PasswordForm> {
+class _PasswordRowState extends State<_PasswordRow> {
+  var _changed = false;
+
+  Future<void> _open() async {
+    final changed = await showDialog<bool>(context: context, builder: (_) => const _PasswordDialog());
+    if (mounted) setState(() => _changed = changed ?? false);
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Material(
+          color: AppColors.surface,
+          borderRadius: const BorderRadius.all(Radius.circular(AppRadius.card)),
+          child: ListTile(
+            leading: const Icon(Icons.lock_outline_rounded, color: AppColors.primary),
+            title: const Text('Change password'),
+            subtitle: const Text('You stay signed in on this device'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: _open,
+          ),
+        ),
+        if (_changed) Padding(padding: const EdgeInsets.only(top: AppSpacing.sm), child: Semantics(liveRegion: true, child: const Text('Password changed.'))),
+      ]);
+}
+
+class _PasswordDialog extends ConsumerStatefulWidget {
+  const _PasswordDialog();
+
+  @override
+  ConsumerState<_PasswordDialog> createState() => _PasswordDialogState();
+}
+
+class _PasswordDialogState extends ConsumerState<_PasswordDialog> {
   final _current = TextEditingController();
   final _next = TextEditingController();
   String? _localError;
@@ -173,37 +208,30 @@ class _PasswordFormState extends ConsumerState<_PasswordForm> {
 
   bool _strong(String p) => p.length >= 8 && RegExp(r'\p{L}', unicode: true).hasMatch(p) && RegExp(r'\d').hasMatch(p);
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_strong(_next.text)) return setState(() => _localError = messageFor(const ValidationError('WEAK_PASSWORD', ['password'])));
     setState(() => _localError = null);
-    ref.read(changePasswordControllerProvider.notifier).submit(_current.text, _next.text);
+    await ref.read(changePasswordControllerProvider.notifier).submit(_current.text, _next.text);
+    if (mounted && ref.read(changePasswordControllerProvider) is AsyncData) Navigator.pop(context, true);
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(changePasswordControllerProvider);
-    final message = _localError ??
-        switch (state) {
-          AsyncError(:final error) => messageFor(error),
-          AsyncData() => 'Password changed.',
-          _ => null,
-        };
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpacing.md,
-      children: [
-        Text('Change password', style: Theme.of(context).textTheme.titleMedium),
-        TextField(controller: _current, obscureText: true, decoration: const InputDecoration(labelText: 'Current password')),
-        TextField(controller: _next, obscureText: true, decoration: const InputDecoration(labelText: 'New password')),
-        if (message != null) Semantics(liveRegion: true, child: Text(message)),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FilledButton(
-            style: AppButtonStyles.secondary,
-            onPressed: state is AsyncLoading ? null : _submit,
-            child: const Text('Change password'),
-          ),
-        ),
+    final message = _localError ?? (state is AsyncError ? messageFor(state.error) : null);
+    return AlertDialog(
+      title: const Text('Change password'),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, spacing: AppSpacing.md, children: [
+          PasswordField(controller: _current, label: 'Current password', autofillHints: const [AutofillHints.password]),
+          PasswordField(controller: _next, label: 'New password', autofillHints: const [AutofillHints.newPassword]),
+          if (message != null) Semantics(liveRegion: true, child: Text(message, style: const TextStyle(color: AppColors.error))),
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+        FilledButton(onPressed: state is AsyncLoading ? null : _submit, child: const Text('Change password')),
       ],
     );
   }

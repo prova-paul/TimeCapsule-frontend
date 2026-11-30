@@ -122,4 +122,11 @@ void main() {
     expect(find.bySemanticsLabel('Notifications, 1 unread'), findsOneWidget);
     expect(find.text('Capsule not found'), findsOneWidget);
   });
+
+  testWidgets('Restyle (#36): a card per Notification with a type icon and an unread dot, no avatars', (tester) async {
+    await start(tester, '/notifications');
+    expect(find.byKey(const Key('unread-dot')), findsNWidgets(2));
+    expect(find.byType(CircleAvatar), findsNothing);
+    expect(find.byKey(const Key('notification-card')), findsNWidgets(3));
+  });
 }

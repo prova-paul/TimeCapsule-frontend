@@ -119,6 +119,9 @@ void main() {
 
   testWidgets('Password change: same and weak passwords show the approved texts', (tester) async {
     await start(tester);
+    await tester.tap(find.widgetWithText(ListTile, 'Change password'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget); // C-18: a dialog, not an inline form
     await tester.enterText(find.widgetWithText(TextField, 'Current password'), 'secret123');
     await tester.enterText(find.widgetWithText(TextField, 'New password'), 'abcdefgh');
     await tester.tap(find.widgetWithText(FilledButton, 'Change password'));
@@ -136,7 +139,8 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Change password'));
     await tester.pumpAndSettle();
     expect(profiles.passwordChange, ['secret123', 'newpass456']);
-    expect(find.text('Password changed.'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing); // closed on success
+    expect(find.text('Password changed.'), findsOneWidget); // the result shows on the page
   });
 
   testWidgets('Travelling user: the prompt offers the device zone', (tester) async {
