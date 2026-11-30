@@ -214,4 +214,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.widgetWithText(FilledButton, 'Send reset link'), findsOneWidget);
   });
+
+  group('Landing and auth restyle (#32)', () {
+    testWidgets('Landing: the headline, then Create your account opens Sign up', (tester) async {
+      await start(tester);
+      expect(find.text('Your memories deserve a place in time.'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Create your account'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(FilledButton, 'Sign up'), findsOneWidget);
+    });
+
+    testWidgets('Landing: Log in in the header opens Log in', (tester) async {
+      await start(tester);
+      await tester.tap(find.widgetWithText(TextButton, 'Log in'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(FilledButton, 'Log in'), findsOneWidget);
+    });
+
+    testWidgets('Eye toggle shows and hides the password (no confirm field, C-10)', (tester) async {
+      await start(tester, location: '/sign-up');
+      TextField password() => tester.widget<TextField>(find.widgetWithText(TextField, 'Password'));
+      expect(password().obscureText, isTrue);
+      await tester.tap(find.byTooltip('Show password'));
+      await tester.pump();
+      expect(password().obscureText, isFalse);
+      await tester.tap(find.byTooltip('Hide password'));
+      await tester.pump();
+      expect(password().obscureText, isTrue);
+      expect(find.widgetWithText(TextField, 'Confirm password'), findsNothing);
+    });
+
+    testWidgets('Check your email offers "Sign up again" (C-09)', (tester) async {
+      await start(tester, location: '/check-email');
+      await tester.tap(find.widgetWithText(TextButton, 'Sign up again'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(FilledButton, 'Sign up'), findsOneWidget);
+    });
+  });
 }

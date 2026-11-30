@@ -34,7 +34,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(forgotControllerProvider);
     return AuthLayout(
-      title: 'Forgot password',
+      title: 'Forgot password', icon: Icons.lock_reset_rounded,
       children: [
         if (_sent)
           const Text('If an account exists for that email, we sent a link to reset your password. It works for 1 hour.')

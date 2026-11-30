@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/errors/app_error.dart';
 import '../domain/password_policy.dart';
 import 'auth_controllers.dart';
+import '../../../core/widgets/password_field.dart';
 import 'auth_layout.dart';
 
 class SignUpScreen extends ConsumerStatefulWidget {
@@ -40,6 +41,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     final error = state.error;
     return AuthLayout(
       title: 'Create your account',
+      subtitle: 'Start your journey of memories',
       children: [
         Form(
           key: _form,
@@ -60,10 +62,9 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                 autofillHints: const [AutofillHints.email],
                 validator: (v) => RegExp(r'^\S+@\S+\.\S+$').hasMatch((v ?? '').trim()) ? null : 'Enter a valid email.',
               ),
-              TextFormField(
+              PasswordField(
                 controller: _password,
-                decoration: const InputDecoration(labelText: 'Password'),
-                obscureText: true,
+                label: 'Password',
                 autofillHints: const [AutofillHints.newPassword],
                 validator: (v) => isStrongPassword(v ?? '') ? null : messageFor(const ValidationError('WEAK_PASSWORD', ['password'])),
               ),

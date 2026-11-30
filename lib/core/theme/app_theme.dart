@@ -37,6 +37,23 @@ abstract final class AppColors {
   static final scrim = text.withValues(alpha: 0.40);
 }
 
+/// Colours for decorative illustrations only (flowers, polaroid scenes); never for text.
+abstract final class AppArt {
+  static const petal = Color(0xFFF3A9C0);
+  static const petalLight = Color(0xFFFBD3DF);
+  static const petalDeep = Color(0xFFE8749C);
+  static const pollen = Color(0xFFF4C66B);
+  static const stem = Color(0xFF8BA672);
+  static const skyTop = Color(0xFF8A6AA6);
+  static const skyMid = Color(0xFFE592AE);
+  static const skyLow = Color(0xFFFCDCC4);
+  static const sun = Color(0xFFFFF4DC);
+  static const hillFar = Color(0xFFC98AA5);
+  static const hillNear = Color(0xFF93587A);
+  static const ground = Color(0xFF5A3350);
+  static const silhouette = Color(0xFF2F1B2E);
+}
+
 abstract final class AppSpacing {
   static const xs = 4.0;
   static const sm = 8.0;

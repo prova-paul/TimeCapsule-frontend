@@ -6,6 +6,7 @@ import '../../../core/errors/app_error.dart';
 import '../domain/password_policy.dart';
 import '../providers.dart';
 import 'auth_controllers.dart';
+import '../../../core/widgets/password_field.dart';
 import 'auth_layout.dart';
 
 class ResetPasswordScreen extends ConsumerStatefulWidget {
@@ -40,20 +41,21 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     final state = ref.watch(resetControllerProvider);
     final error = state.error;
     if (_done) {
-      return AuthLayout(title: 'Reset password', children: [
+      return AuthLayout(title: 'Reset password', icon: Icons.verified_user_rounded, children: [
         const Text('Your password is changed. Log in with your new password.'),
         FilledButton(onPressed: () => context.go('/login'), child: const Text('Go to Log in')),
       ]);
     }
     return AuthLayout(
       title: 'Reset password',
+      icon: Icons.verified_user_rounded,
+      subtitle: 'Create a new password for your account.',
       children: [
         Form(
           key: _form,
-          child: TextFormField(
+          child: PasswordField(
             controller: _password,
-            decoration: const InputDecoration(labelText: 'New password'),
-            obscureText: true,
+            label: 'New password',
             autofillHints: const [AutofillHints.newPassword],
             validator: (v) => isStrongPassword(v ?? '') ? null : messageFor(const ValidationError('WEAK_PASSWORD', ['password'])),
           ),

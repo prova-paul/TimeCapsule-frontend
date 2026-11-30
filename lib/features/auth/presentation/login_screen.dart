@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/errors/app_error.dart';
 import 'auth_controllers.dart';
+import '../../../core/widgets/password_field.dart';
 import 'auth_layout.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -29,7 +30,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final state = ref.watch(loginControllerProvider);
     final error = state.error;
     return AuthLayout(
-      title: 'Log in',
+      title: 'Welcome back',
+      subtitle: 'Log in to continue your journey',
       children: [
         TextField(
           controller: _email,
@@ -37,13 +39,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           keyboardType: TextInputType.emailAddress,
           autofillHints: const [AutofillHints.email],
         ),
-        TextField(
-          controller: _password,
-          decoration: const InputDecoration(labelText: 'Password'),
-          obscureText: true,
-          autofillHints: const [AutofillHints.password],
-          onSubmitted: (_) => _submit(),
-        ),
+        PasswordField(controller: _password, label: 'Password', autofillHints: const [AutofillHints.password], onSubmitted: (_) => _submit()),
         if (error != null) ErrorText(messageFor(error)),
         FilledButton(onPressed: state.isLoading ? null : _submit, child: const Text('Log in')),
         TextButton(onPressed: () => context.go('/forgot-password'), child: const Text('Forgot password?')),

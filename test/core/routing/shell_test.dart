@@ -40,7 +40,7 @@ void main() {
       expect(find.descendant(of: rail, matching: find.text(label)), findsOneWidget);
     }
     expect(find.descendant(of: rail, matching: find.text('2')), findsOneWidget); // unread count
-    expect(tester.getSemantics(find.descendant(of: rail, matching: find.text('Home'))), containsSemantics(isSelected: true));
+    expect(tester.getSemantics(find.descendant(of: rail, matching: find.text('Home'))), isSemantics(isSelected: true));
 
     await tester.tap(find.descendant(of: rail, matching: find.text('Notifications')));
     await tester.pumpAndSettle();
