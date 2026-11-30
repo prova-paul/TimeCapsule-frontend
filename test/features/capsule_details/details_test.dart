@@ -43,6 +43,10 @@ CapsuleDetails opened() => CapsuleDetails(
       sealed: true,
       unlocked: true,
       message: 'Dear Sam,\n\nYou did it.',
+      photos: const [
+        CapsulePhoto(id: 'p1', url: 'https://r2.test/p1.png', caption: 'Sunrise at the top', description: 'Cold and worth it'),
+        CapsulePhoto(id: 'p2', url: 'https://r2.test/p2.png'),
+      ],
     );
 
 class FakeDetails implements CapsuleDetailsRepository {
@@ -232,6 +236,26 @@ void main() {
     testWidgets('Not offered to the Recipient, nor for a Self-addressed Capsule', (tester) async {
       await start(tester);
       expect(find.text('Let Sam know'), findsNothing);
+    });
+  });
+
+  group('Photo gallery after unlock (#21)', () {
+    testWidgets('Captions kept: the Unlocked view shows every Photo with its caption, read-only', (tester) async {
+      details = FakeDetails(opened());
+      await start(tester);
+      await tester.scrollUntilVisible(find.text('Sunrise at the top'), 300, scrollable: find.byType(Scrollable).first);
+      expect(find.text('Sunrise at the top'), findsOneWidget);
+      expect(find.bySemanticsLabel('Photo 2'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+    });
+
+    testWidgets('Opening a Photo shows it with caption and description', (tester) async {
+      details = FakeDetails(opened());
+      await start(tester);
+      await tester.scrollUntilVisible(find.text('Sunrise at the top'), 300, scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.text('Sunrise at the top'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cold and worth it'), findsOneWidget);
     });
   });
 }

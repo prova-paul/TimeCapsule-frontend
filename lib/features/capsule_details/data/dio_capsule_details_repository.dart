@@ -23,6 +23,15 @@ CapsuleDetails capsuleDetailsFromJson(Map<String, dynamic> j) {
     message: j['message'] as String?,
     ownerName: j['ownerName'] as String?,
     recipientIsSelf: recipient?['isSelf'] == true,
+    photos: [
+      for (final p in (j['photos'] as List?) ?? const [])
+        CapsulePhoto(
+          id: (p as Map<String, dynamic>)['id'] as String,
+          url: p['url'] as String,
+          caption: p['caption'] as String?,
+          description: p['description'] as String?,
+        ),
+    ],
   );
 }
 

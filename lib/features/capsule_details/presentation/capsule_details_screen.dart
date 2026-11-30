@@ -151,9 +151,10 @@ class _UnlockedState extends ConsumerState<_Unlocked> {
       child: ConstrainedBox(
         key: const Key('reading-column'),
         constraints: const BoxConstraints(maxWidth: AppSizes.readingWidth),
-        child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          children: [
+        child: CustomScrollView(slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.xl, AppSpacing.xl, 0),
+            sliver: SliverList.list(children: [
             ClipRRect(
               borderRadius: const BorderRadius.all(Radius.circular(AppRadius.card)),
               child: AspectRatio(
@@ -171,9 +172,32 @@ class _UnlockedState extends ConsumerState<_Unlocked> {
             if (d.openingDate != null) Text('Opened on ${MaterialLocalizations.of(context).formatFullDate(d.openingDate!)}', style: text.bodyMedium),
             const SizedBox(height: AppSpacing.xl),
             Text(d.message ?? '', style: messageTextStyle),
-            if (d.isOwner) _DeleteAction(details: d),
-          ],
-        ),
+            if (d.photos.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.xxl),
+              Semantics(header: true, child: Text('Photos', style: text.titleLarge)),
+              const SizedBox(height: AppSpacing.md),
+            ],
+          ]),
+          ),
+          // Lazy: tiles (and their images) build only as they scroll into view.
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+            sliver: SliverGrid.builder(
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 220,
+                mainAxisSpacing: AppSpacing.md,
+                crossAxisSpacing: AppSpacing.md,
+                mainAxisExtent: 220,
+              ),
+              itemCount: d.photos.length,
+              itemBuilder: (_, i) => _PhotoTile(photo: d.photos[i], index: i),
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            sliver: SliverToBoxAdapter(child: d.isOwner ? _DeleteAction(details: d) : const SizedBox.shrink()),
+          ),
+        ]),
       ),
     );
   }
@@ -250,4 +274,45 @@ class _DeleteActionState extends ConsumerState<_DeleteAction> {
           ],
         ),
       );
+}
+
+/// Read-only gallery tile; opens the Photo with its caption and description.
+class _PhotoTile extends StatelessWidget {
+  const _PhotoTile({required this.photo, required this.index});
+
+  final CapsulePhoto photo;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final label = photo.caption?.isNotEmpty ?? false ? photo.caption! : 'Photo ${index + 1}';
+    Widget image(BoxFit fit) => Image.network(photo.url, fit: fit, errorBuilder: (_, _, _) => const CoverPlaceholder());
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: InkWell(
+        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.card)),
+        onTap: () => showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+            content: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: AppSizes.readingWidth),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, spacing: AppSpacing.md, children: [
+                ClipRRect(borderRadius: const BorderRadius.all(Radius.circular(AppRadius.card)), child: image(BoxFit.contain)),
+                if (photo.caption?.isNotEmpty ?? false) Text(photo.caption!, style: text.titleMedium),
+                if (photo.description?.isNotEmpty ?? false) Text(photo.description!, style: text.bodyMedium),
+              ]),
+            ),
+            actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+          ),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: AppSpacing.xs, children: [
+          Expanded(child: ClipRRect(borderRadius: const BorderRadius.all(Radius.circular(AppRadius.card)), child: image(BoxFit.cover))),
+          Text(photo.caption ?? '', style: text.labelMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ]),
+      ),
+    );
+  }
 }

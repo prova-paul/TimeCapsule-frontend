@@ -22,6 +22,7 @@
 | #17 Unlock and read the Message | Built | 3 added: Unlocked view in the reading style (Lora 18/30, ≤ 680 px), first view reports opened once, device clock moved forward keeps the content hidden with no early reload | Unlocked view on Capsule Details; `markOpened` best effort. Photo gallery is #21 |
 | #18 Delete a Sealed Capsule | Built | 4 added: only the Owner sees the action, cancelling the second confirmation deletes nothing, both confirmations delete and return to the Timeline, a failure says "The delete did not finish" with Retry (generic text for unknown errors, reported via `appErrorFrom`) | "Delete permanently" on Capsule Details (locked and unlocked) |
 | #19 Invite Message panel | Built | 3 added: after sealing for someone else a "Let Sam know" panel with the G-4 text (no title or date) and Copy invite; Self-addressed shows none; Owner reopens it from Capsule Details, Recipient never sees it | `core/widgets/invite_message.dart` (text, dialog, app origin from the running app); link is the real `/sign-up` route (G-4 wrote `/signup`) |
+| #21 Photo gallery after unlock | Built | 2 added: every Photo shown with its caption, read-only; opening one shows caption and description | Lazy `SliverGrid` gallery on the Unlocked view; URLs used straight from the response, never stored |
 
 ## Pending
 - Reduced motion: no animated transition exists yet; the first animated screen (#14/#16) must read `MediaQuery.disableAnimations` and skip motion.
