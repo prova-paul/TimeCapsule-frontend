@@ -20,7 +20,7 @@
 ## Pending
 - Reduced motion: no animated transition exists yet; the first animated screen (#14/#16) must read `MediaQuery.disableAnimations` and skip motion.
 - Known by design (D-26, English only): glyphs outside the bundled Latin fonts (Bangla, emoji, CJK) would need Flutter's fallback from `fonts.gstatic.com`, which the CSP blocks.
-- #1: run the staging deploy once the human steps below are done.
+- Localhost-only MVP (ADR-0013): run with `flutter run -d chrome --web-port 8788 --dart-define=API_BASE_URL=http://localhost:3000`. Checked against the local API: log in, reload keeps the session, profile and avatar load.
 
-## Blockers
+## Deferred until hosting returns (ADR-0013; not blockers for the localhost MVP)
 - Staging needs a Cloudflare Pages project, the app domain, and GitHub `staging` environment: secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`; variables `CLOUDFLARE_PAGES_PROJECT`, `STAGING_URL`, `API_BASE_URL`, `API_ORIGIN`, `R2_ORIGIN` (human steps).

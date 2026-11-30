@@ -13,17 +13,20 @@
 - `lib/core/`: theme, widgets, routing, errors, time, reporting, entities used by 2+ features. A feature imports only `core/`, never another feature. A layer file exists only when it holds real code.
 - Errors: repositories turn API errors into one sealed `AppError`, mapped **by code only** (ADR-0010); screens show the texts in spec › Error mapping.
 - Auth: access token in memory only; the refresh token is an `HttpOnly` cookie the app never reads (ADR-0007). On 401, refresh once, else go to Log in.
-- Only the public API base URL reaches the build (`--dart-define=API_BASE_URL`). CSP in `web/_headers` allows only the app, API and R2 hosts; the hosts are `__API_ORIGIN__` / `__R2_ORIGIN__` placeholders filled after the build by `scripts/fill-headers.sh`.
+- Only the public API base URL reaches the build (`--dart-define=API_BASE_URL`). CSP in `web/_headers` allows only the app, API and file hosts (locally the API serves files, so both are `http://localhost:3000`); the hosts are `__API_ORIGIN__` / `__R2_ORIGIN__` placeholders filled after the build by `scripts/fill-headers.sh`.
 - One Riverpod notifier style throughout (O-4): class-based `Notifier` / `AsyncNotifier`, hand-written providers, no code generation.
 
 ## Commands
 
 ```bash
+flutter run -d chrome --web-port 8788 --dart-define=API_BASE_URL=http://localhost:3000   # local dev (ADR-0013)
 flutter analyze
 flutter test
 flutter build web --release --no-web-resources-cdn --dart-define=API_BASE_URL=<url>
 API_ORIGIN=https://api.example.test R2_ORIGIN=https://r2.example.test scripts/fill-headers.sh
-cd e2e && API_ORIGIN=https://api.example.test R2_ORIGIN=https://r2.example.test npm test   # Playwright via Cloudflare's local emulator
+cd e2e && API_ORIGIN=https://api.example.test R2_ORIGIN=https://r2.example.test npm test   # Playwright on a local Pages emulator (nothing is uploaded)
+# Production-like local build against the local API: build with API_BASE_URL=http://localhost:3000, then
+# API_ORIGIN=http://localhost:3000 R2_ORIGIN=http://localhost:3000 scripts/fill-headers.sh && cd e2e && npx wrangler pages dev ../build/web --port 8788
 ```
 
 ## Testing: strict TDD, one ticket at a time
