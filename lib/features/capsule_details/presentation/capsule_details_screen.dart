@@ -22,6 +22,7 @@ class CapsuleDetailsScreen extends ConsumerWidget {
     return Scaffold(
       body: switch (ref.watch(capsuleDetailsProvider(id))) {
         AsyncData(:final value) when !value.sealed => _ToEditor(id: id),
+        AsyncData(:final value) when value.unlocked => _Unlocked(details: value),
         AsyncData(:final value) => _Locked(details: value),
         AsyncError(:final error) => Center(child: Text(messageFor(error))),
         _ => const Center(child: CircularProgressIndicator()),
@@ -104,6 +105,60 @@ class _LockedState extends ConsumerState<_Locked> {
             if (left != null) Countdown(remaining: left.isNegative ? Duration.zero : left),
             const SizedBox(height: AppSpacing.lg),
             Text('The message and photos stay hidden until then.', style: text.bodyMedium),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Capsule Details – Unlocked: the Message in the reading style, read-only.
+class _Unlocked extends ConsumerStatefulWidget {
+  const _Unlocked({required this.details});
+
+  final CapsuleDetails details;
+
+  @override
+  ConsumerState<_Unlocked> createState() => _UnlockedState();
+}
+
+class _UnlockedState extends ConsumerState<_Unlocked> {
+  @override
+  void initState() {
+    super.initState();
+    // Best effort: a failed report never blocks reading.
+    ref.read(capsuleDetailsRepositoryProvider).markOpened(widget.details.id).catchError((_) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = widget.details;
+    final text = Theme.of(context).textTheme;
+    final who = d.isOwner ? (d.recipientName == null ? null : 'For ${d.recipientName}') : null;
+    return Center(
+      child: ConstrainedBox(
+        key: const Key('reading-column'),
+        constraints: const BoxConstraints(maxWidth: AppSizes.readingWidth),
+        child: ListView(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          children: [
+            ClipRRect(
+              borderRadius: const BorderRadius.all(Radius.circular(AppRadius.card)),
+              child: AspectRatio(
+                aspectRatio: AppSizes.coverAspect,
+                child: d.coverUrl == null
+                    ? const CoverPlaceholder()
+                    : Image.network(d.coverUrl!, fit: BoxFit.cover, semanticLabel: 'Cover image', errorBuilder: (_, _, _) => const CoverPlaceholder()),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            const Align(alignment: Alignment.centerLeft, child: StatusBadge(status: BadgeStatus.unlocked)),
+            const SizedBox(height: AppSpacing.md),
+            Semantics(header: true, child: Text((d.title?.isNotEmpty ?? false) ? d.title! : 'Untitled capsule', style: text.headlineMedium)),
+            if (who != null) Text(who, style: text.bodyLarge),
+            if (d.openingDate != null) Text('Opened on ${MaterialLocalizations.of(context).formatFullDate(d.openingDate!)}', style: text.bodyMedium),
+            const SizedBox(height: AppSpacing.xl),
+            Text(d.message ?? '', style: messageTextStyle),
           ],
         ),
       ),

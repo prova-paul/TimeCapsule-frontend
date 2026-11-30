@@ -20,6 +20,7 @@ CapsuleDetails capsuleDetailsFromJson(Map<String, dynamic> j) {
     isOwner: j['isOwner'] as bool,
     sealed: j['status'] == 'sealed',
     unlocked: j['unlocked'] as bool,
+    message: j['message'] as String?,
   );
 }
 
@@ -29,12 +30,17 @@ class DioCapsuleDetailsRepository implements CapsuleDetailsRepository {
   final Dio _dio;
   final void Function(Object, StackTrace)? report;
 
-  @override
-  Future<CapsuleDetails> fetch(String id) async {
+  Future<T> _call<T>(Future<T> Function() request) async {
     try {
-      return capsuleDetailsFromJson((await _dio.get<Map<String, dynamic>>('/capsules/$id')).data!);
+      return await request();
     } catch (e, st) {
       throw appErrorFrom(e, stack: st, report: report);
     }
   }
+
+  @override
+  Future<CapsuleDetails> fetch(String id) => _call(() async => capsuleDetailsFromJson((await _dio.get<Map<String, dynamic>>('/capsules/$id')).data!));
+
+  @override
+  Future<void> markOpened(String id) => _call(() => _dio.post<void>('/capsules/$id/opened'));
 }

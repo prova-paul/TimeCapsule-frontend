@@ -13,6 +13,7 @@ class CapsuleDetails {
     required this.isOwner,
     required this.sealed,
     required this.unlocked,
+    this.message,
   });
 
   final String id;
@@ -29,8 +30,14 @@ class CapsuleDetails {
   final bool isOwner;
   final bool sealed;
   final bool unlocked;
+
+  /// Present only once the server says the content is readable.
+  final String? message;
 }
 
 abstract interface class CapsuleDetailsRepository {
   Future<CapsuleDetails> fetch(String id);
+
+  /// First view after unlock (spec: First opened is recorded); the server keeps the first time.
+  Future<void> markOpened(String id);
 }

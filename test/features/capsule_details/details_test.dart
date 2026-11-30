@@ -29,12 +29,28 @@ CapsuleDetails locked({bool isOwner = false, Duration unlockIn = const Duration(
       unlocked: false,
     );
 
+CapsuleDetails opened() => CapsuleDetails(
+      id: 'c1',
+      title: 'Graduation Day',
+      openingDate: DateTime(2026, 11, 30),
+      unlockAt: serverNow.subtract(const Duration(days: 1)),
+      recipientName: 'Sam',
+      isOwner: false,
+      sealed: true,
+      unlocked: true,
+      message: 'Dear Sam,\n\nYou did it.',
+    );
+
 class FakeDetails implements CapsuleDetailsRepository {
   FakeDetails(this.details, {this.error});
 
   CapsuleDetails details;
   final AppError? error;
   var fetches = 0;
+  final opens = <String>[];
+
+  @override
+  Future<void> markOpened(String id) async => opens.add(id);
 
   @override
   Future<CapsuleDetails> fetch(String id) async {
@@ -110,5 +126,35 @@ void main() {
     details = FakeDetails(locked(), error: const NotFoundError());
     await start(tester);
     expect(find.text('Capsule not found'), findsOneWidget);
+  });
+
+  group('Unlock and read the Message (#17)', () {
+    testWidgets('Unlocked view shows the Message in the reading style', (tester) async {
+      details = FakeDetails(opened());
+      await start(tester);
+      final message = tester.widget<Text>(find.text('Dear Sam,\n\nYou did it.'));
+      expect(message.style!.fontFamily, 'Lora');
+      expect(message.style!.fontSize, 18);
+      expect(message.style!.height! * message.style!.fontSize!, closeTo(30, 0.01));
+      expect(tester.getSize(find.byKey(const Key('reading-column'))).width, lessThanOrEqualTo(680));
+      expect(find.textContaining('Opens in'), findsNothing);
+    });
+
+    testWidgets('The first view reports "opened" once; the server keeps the first time', (tester) async {
+      details = FakeDetails(opened());
+      await start(tester);
+      await tester.pump(const Duration(seconds: 3));
+      expect(details.opens, ['c1']);
+    });
+
+    testWidgets('Device clock moved forward past the Opening Date: the content stays hidden', (tester) async {
+      device = () => serverNow.add(const Duration(days: 10));
+      await start(tester);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Opens in 3h'), findsOneWidget); // the true time left, not "opened"
+      expect(details.fetches, 1); // no early reload
+      expect(details.opens, isEmpty);
+    });
   });
 }

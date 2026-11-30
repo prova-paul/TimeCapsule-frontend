@@ -67,6 +67,9 @@ class NoDrafts implements CapsuleEditorRepository {
 class NoDetails implements CapsuleDetailsRepository {
   @override
   Future<CapsuleDetails> fetch(String id) => Future.error(const NotFoundError());
+
+  @override
+  Future<void> markOpened(String id) async {}
 }
 
 void main() {
