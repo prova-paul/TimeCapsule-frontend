@@ -52,9 +52,17 @@ void main() {
     expect(find.byKey(const Key('side-rail')), findsNothing);
     final nav = find.byKey(const Key('bottom-nav'));
     expect(nav, findsOneWidget);
-    for (final label in ['Timeline', 'Notifications', 'Profile']) {
+    expect(tester.getSize(nav).height, lessThan(100)); // floats over the page, never fills it
+    // The + is an Ink; it paints on the nearest Material, which must sit above the nav's white card.
+    final plus = find.descendant(of: nav, matching: find.byIcon(Icons.add_rounded));
+    expect(find.ancestor(of: plus, matching: find.descendant(of: nav, matching: find.byType(Material))), findsWidgets);
+    for (final label in ['Home', 'Notifications', 'Profile']) {
       expect(find.descendant(of: nav, matching: find.text(label)), findsOneWidget);
     }
+    expect(find.descendant(of: nav, matching: find.byKey(const Key('nav-active-dot'))), findsOneWidget); // only Home
+    // The top bar shows the user's initial in a rose avatar that opens Profile settings.
+    final avatar = find.byKey(const Key('top-avatar'));
+    expect(find.descendant(of: avatar, matching: find.text('R')), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('New capsule').last);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('bottom-nav')), findsNothing); // the editor hides it

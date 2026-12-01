@@ -42,7 +42,7 @@ class TimelineScreen extends ConsumerWidget {
             ),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(pad, AppSpacing.xl, pad, AppSpacing.lg),
-              sliver: SliverToBoxAdapter(child: _Toolbar(prefs: prefs, filters: filters)),
+              sliver: SliverToBoxAdapter(child: _Toolbar(prefs: prefs, filters: filters, counts: list.value?.counts ?? const {})),
             ),
             ...switch (list) {
               AsyncData(:final value) when value.items.isEmpty => [SliverFillRemaining(hasScrollBody: false, child: _Empty(filtered: filters.any))],
@@ -93,64 +93,71 @@ class TimelineScreen extends ConsumerWidget {
 }
 
 class _Toolbar extends ConsumerWidget {
-  const _Toolbar({required this.prefs, required this.filters});
+  const _Toolbar({required this.prefs, required this.filters, required this.counts});
 
   final ViewPrefs prefs;
   final TimelineFilters filters;
+  final Map<DisplayStatus, int> counts;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
     final view = ref.read(viewPrefsProvider.notifier);
     final f = ref.read(timelineFiltersProvider.notifier);
+    final total = counts.values.fold(0, (a, b) => a + b);
+    final shown = filters.status == null ? total : counts[filters.status] ?? 0;
+    final refined = (filters.category == null ? 0 : 1) + (filters.role == null ? 0 : 1);
+
+    Widget pill(DisplayStatus? s, String label) => ChoiceChip(
+          key: Key('status-pill-${s?.name ?? 'all'}'),
+          showCheckmark: false,
+          selected: filters.status == s,
+          onSelected: (_) => f.setStatus(s),
+          label: Row(mainAxisSize: MainAxisSize.min, spacing: AppSpacing.xs, children: [
+            Text(label),
+            Text('${s == null ? total : counts[s] ?? 0}', style: text.labelSmall!.copyWith(color: filters.status == s ? null : AppColors.textSecondary)),
+          ]),
+        );
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: AppSpacing.lg,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.md,
       children: [
-        Semantics(header: true, child: Text('Your capsules', style: Theme.of(context).textTheme.headlineMedium)),
+        Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+          Expanded(child: Semantics(header: true, child: Text('Your capsules', style: text.headlineMedium))),
+          if (counts.isNotEmpty) Text('$shown of $total', style: text.bodyMedium),
+        ]),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(spacing: AppSpacing.sm, children: [
+            pill(null, 'All'),
+            for (final s in [DisplayStatus.draft, DisplayStatus.sealed, DisplayStatus.upcoming, DisplayStatus.unlocked]) pill(s, _statusLabel(s)),
+          ]),
+        ),
         Wrap(
           spacing: AppSpacing.sm,
           runSpacing: AppSpacing.sm,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
+            ActionChip(
+              avatar: const Icon(Icons.tune_rounded, size: AppSizes.iconDense),
+              label: Text(refined == 0 ? 'Filters' : 'Filters · $refined'),
+              onPressed: () => _showFilters(context),
+            ),
             SegmentedButton<TimelineSort>(
               segments: const [
-                ButtonSegment(value: TimelineSort.soonest, label: Text('Opening soonest')),
-                ButtonSegment(value: TimelineSort.recent, label: Text('Recently created')),
+                ButtonSegment(value: TimelineSort.soonest, label: Text('Soonest'), tooltip: 'Opening soonest'),
+                ButtonSegment(value: TimelineSort.recent, label: Text('Recent'), tooltip: 'Recently created'),
               ],
               selected: {prefs.sort},
               showSelectedIcon: false,
               onSelectionChanged: (s) => view.set(sort: s.single),
             ),
-            _Menu<DisplayStatus?>(
-              tooltip: 'Status',
-              label: filters.status == null ? 'All statuses' : _statusLabel(filters.status!),
-              options: {null: 'All statuses', for (final s in [DisplayStatus.draft, DisplayStatus.sealed, DisplayStatus.upcoming, DisplayStatus.unlocked]) s: _statusLabel(s)},
-              onSelected: f.setStatus,
-            ),
-            _Menu<String?>(
-              tooltip: 'Category',
-              label: filters.category == null ? 'All categories' : _categories[filters.category]!,
-              options: {null: 'All categories', ..._categories},
-              onSelected: f.setCategory,
-            ),
-            _Menu<CapsuleRole?>(
-              tooltip: 'Role',
-              label: switch (filters.role) { null => 'Created and received', CapsuleRole.created => 'Created by me', CapsuleRole.received => 'Received' },
-              options: const {null: 'Created and received', CapsuleRole.created: 'Created by me', CapsuleRole.received: 'Received'},
-              onSelected: f.setRole,
-            ),
-            IconButton(
-              tooltip: 'Grid view',
-              isSelected: prefs.view == TimelineView.grid,
-              onPressed: () => view.set(view: TimelineView.grid),
-              icon: const Icon(Icons.grid_view_rounded),
-            ),
-            IconButton(
-              tooltip: 'List view',
-              isSelected: prefs.view == TimelineView.list,
-              onPressed: () => view.set(view: TimelineView.list),
-              icon: const Icon(Icons.view_agenda_rounded),
-            ),
+            // One toggle that offers the other view, so the phone toolbar fits one line.
+            if (prefs.view == TimelineView.grid)
+              IconButton(tooltip: 'List view', onPressed: () => view.set(view: TimelineView.list), icon: const Icon(Icons.view_agenda_outlined))
+            else
+              IconButton(tooltip: 'Grid view', onPressed: () => view.set(view: TimelineView.grid), icon: const Icon(Icons.grid_view_outlined)),
           ],
         ),
       ],
@@ -158,22 +165,34 @@ class _Toolbar extends ConsumerWidget {
   }
 }
 
-class _Menu<T> extends StatelessWidget {
-  const _Menu({required this.tooltip, required this.label, required this.options, required this.onSelected});
-
-  final String tooltip;
-  final String label;
-  final Map<T, String> options;
-  final void Function(T) onSelected;
-
-  @override
-  Widget build(BuildContext context) => PopupMenuButton<T>(
-        tooltip: tooltip,
-        onSelected: onSelected,
-        itemBuilder: (_) => [for (final e in options.entries) PopupMenuItem(value: e.key, child: Text(e.value))],
-        child: Chip(label: Text(label), avatar: const Icon(Icons.filter_list_rounded, size: AppSizes.iconDense)),
-      );
-}
+/// Category and role, in a sheet so the phone toolbar stays one line (mobile design).
+Future<void> _showFilters(BuildContext context) => showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => Consumer(builder: (context, ref, _) {
+        final text = Theme.of(context).textTheme;
+        final filters = ref.watch(timelineFiltersProvider);
+        final f = ref.read(timelineFiltersProvider.notifier);
+        Widget chips<T>(Map<T, String> options, T selected, void Function(T) onSelected) => Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [for (final e in options.entries) ChoiceChip(label: Text(e.value), selected: selected == e.key, onSelected: (_) => onSelected(e.key))],
+            );
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.xl, AppSpacing.xl),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, spacing: AppSpacing.md, children: [
+              Semantics(header: true, child: Text('Filters', style: text.titleLarge)),
+              Text('Category', style: text.labelLarge),
+              chips<String?>({null: 'All categories', ..._categories}, filters.category, f.setCategory),
+              Text('Capsules', style: text.labelLarge),
+              chips<CapsuleRole?>(const {null: 'Created and received', CapsuleRole.created: 'Created by me', CapsuleRole.received: 'Received'}, filters.role, f.setRole),
+              FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Done')),
+            ]),
+          ),
+        );
+      }),
+    );
 
 String _statusLabel(DisplayStatus s) => BadgeStatus.values.byName(s.name).label;
 
@@ -190,7 +209,8 @@ class _Card extends ConsumerWidget {
     return CapsuleCard(
       title: (item.title?.isNotEmpty ?? false) ? item.title! : 'Untitled capsule',
       status: BadgeStatus.values.byName(item.displayStatus.name),
-      metadata: [if (item.role == CapsuleRole.received) 'Received', category, date].join(' · '),
+      metadata: [if (item.role == CapsuleRole.received && item.senderName == null) 'Received', category, date].join(' · '),
+      sender: item.role == CapsuleRole.received ? item.senderName : null,
       countdown: waiting && item.unlockAt != null ? _LiveCountdown(item.unlockAt!) : null,
       cover: item.coverUrl == null ? null : Image.network(item.coverUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const CoverPlaceholder()),
       onTap: () => context.go(item.displayStatus == DisplayStatus.draft ? '/capsules/${item.id}/edit' : '/capsules/${item.id}'),
@@ -249,7 +269,7 @@ class _Banner extends StatelessWidget {
       child: DecoratedBox(
         decoration: const BoxDecoration(gradient: AppGradients.blush, boxShadow: AppShadows.card),
         child: SizedBox(
-          height: compact ? 220 : 280,
+          height: compact ? 250 : 280,
           child: Stack(children: [
             const Positioned.fill(
               child: Align(alignment: Alignment.centerRight, child: FractionallySizedBox(widthFactor: .55, heightFactor: 1, child: SunsetScene())),
@@ -276,7 +296,7 @@ class _Banner extends StatelessWidget {
                     ]),
                     style: (compact ? text.titleLarge : text.headlineMedium)!.copyWith(fontSize: compact ? 24 : 38, height: 1.12),
                   ),
-                  if (!compact) Text('Capture, save and revisit your special moments.', style: text.bodyMedium),
+                  Text('Capture, save and revisit your special moments.', style: compact ? text.bodySmall : text.bodyMedium),
                   FilledButton.icon(
                     onPressed: () => context.go('/capsules/new'),
                     iconAlignment: IconAlignment.end,

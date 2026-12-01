@@ -5,6 +5,7 @@ import 'package:time_capsule/core/api/session.dart';
 import 'package:time_capsule/core/errors/app_error.dart';
 import 'package:time_capsule/core/routing/app_router.dart';
 import 'package:time_capsule/core/time/clock.dart';
+import 'package:time_capsule/core/widgets/decor.dart';
 import 'package:time_capsule/features/capsule_details/domain/capsule_details_repository.dart';
 import 'package:time_capsule/features/capsule_details/providers.dart';
 import 'package:time_capsule/features/notifications/providers.dart';
@@ -120,7 +121,13 @@ void main() {
   testWidgets('Locked view: a Linked Recipient sees cover, title, Recipient name, Opening Date and the Countdown only', (tester) async {
     await start(tester);
     expect(find.text('Graduation Day'), findsOneWidget);
-    expect(find.text('For Sam'), findsOneWidget);
+    // Below the hero, one card of facts (For / Opens / Category) and why nothing more shows.
+    final info = find.byKey(const Key('locked-info'));
+    for (final t in ['For', 'Sam', 'Opens', 'Category', 'Celebration']) {
+      expect(find.descendant(of: info, matching: find.text(t)), findsOneWidget);
+    }
+    expect(find.descendant(of: info, matching: find.textContaining('Not even you can open it early')), findsOneWidget);
+    expect(find.byTooltip('Back'), findsOneWidget);
     final local = serverNow.add(const Duration(hours: 3)).toLocal();
     expect(find.textContaining('Opens on ${const DefaultMaterialLocalizations().formatFullDate(local)}'), findsOneWidget);
     expect(find.textContaining(local.timeZoneName), findsOneWidget); // local time with the zone name
@@ -132,7 +139,7 @@ void main() {
   testWidgets('The Owner also sees the Recipient email', (tester) async {
     details = FakeDetails(locked(isOwner: true));
     await start(tester);
-    expect(find.text('For Sam (sam@example.com)'), findsOneWidget);
+    expect(find.text('Sam (sam@example.com)'), findsOneWidget);
   });
 
   testWidgets('Wrong device clock: 2 hours fast, the countdown still shows the true remaining time', (tester) async {
@@ -248,6 +255,21 @@ void main() {
     testWidgets('Not offered to the Recipient, nor for a Self-addressed Capsule', (tester) async {
       await start(tester);
       expect(find.text('Let Sam know'), findsNothing);
+    });
+  });
+
+  group('Unlocked page matches the mobile design', () {
+    testWidgets('A ruled letter, a row of polaroids and "Explore your memories" scrolling to the photos', (tester) async {
+      details = FakeDetails(opened());
+      await start(tester);
+      expect(find.byTooltip('Back'), findsOneWidget);
+      expect(find.text('Graduation Day · opened ${const DefaultMaterialLocalizations().formatMediumDate(DateTime(2026, 11, 30))}'), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('letter-card')), matching: find.byKey(const Key('ruled-paper'))), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('memories-row')), matching: find.byType(Polaroid)), findsNWidgets(2));
+      await tester.tap(find.text('Explore your memories'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 photos'), findsOneWidget);
+      expect(tester.getTopLeft(find.text('2 photos')).dy, lessThan(1600)); // scrolled into view
     });
   });
 

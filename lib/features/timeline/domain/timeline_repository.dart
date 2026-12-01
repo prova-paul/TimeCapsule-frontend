@@ -19,6 +19,7 @@ class TimelineItem {
     this.coverUrl,
     required this.displayStatus,
     required this.role,
+    this.senderName,
   });
 
   final String id;
@@ -30,6 +31,9 @@ class TimelineItem {
   final String? coverUrl;
   final DisplayStatus displayStatus;
   final CapsuleRole role;
+
+  /// The Owner's name on a received Capsule.
+  final String? senderName;
 }
 
 /// Filters and sort sent to the server; null means "all".
@@ -43,10 +47,13 @@ class TimelineQuery {
 }
 
 class TimelinePage {
-  const TimelinePage({required this.items, this.nextCursor});
+  const TimelinePage({required this.items, this.nextCursor, this.counts = const {}});
 
   final List<TimelineItem> items;
   final String? nextCursor;
+
+  /// Per Display Status for the same Category and role filters, ignoring the status filter.
+  final Map<DisplayStatus, int> counts;
 }
 
 abstract interface class TimelineRepository {

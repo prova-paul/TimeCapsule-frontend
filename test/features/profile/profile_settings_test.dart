@@ -160,19 +160,30 @@ void main() {
   testWidgets('Upload a profile photo from Profile Settings', (tester) async {
     picked = PickedImage(name: 'me.png', bytes: Uint8List(100), mimeType: 'image/png');
     await start(tester);
-    await tester.tap(find.widgetWithText(TextButton, 'Change photo'));
+    await tester.tap(find.byTooltip('Change photo'));
     await tester.pumpAndSettle();
     expect(profiles.avatars, ['image/png']);
-    final avatar = tester.widget<CircleAvatar>(find.byType(CircleAvatar));
+    final avatar = tester.widget<CircleAvatar>(find.descendant(of: find.byKey(const Key('profile-avatar')), matching: find.byType(CircleAvatar)));
     expect((avatar.foregroundImage as NetworkImage).url, 'https://r2.test/avatars/u1/avatar.png');
   });
 
   testWidgets('A GIF profile photo is refused with its reason', (tester) async {
     picked = PickedImage(name: 'me.gif', bytes: Uint8List(100), mimeType: 'image/gif');
     await start(tester);
-    await tester.tap(find.widgetWithText(TextButton, 'Change photo'));
+    await tester.tap(find.byTooltip('Change photo'));
     await tester.pumpAndSettle();
     expect(find.text('Not JPG, PNG or WebP'), findsOneWidget);
     expect(profiles.avatars, isEmpty);
+  });
+
+  testWidgets('Settings sit in one card of icon rows: Reminders, Home time zone, Change password', (tester) async {
+    await start(tester);
+    final card = find.byKey(const Key('settings-card'));
+    for (final label in ['Reminders', 'Home time zone', 'Change password']) {
+      expect(find.descendant(of: card, matching: find.text(label)), findsOneWidget);
+    }
+    for (final icon in [Icons.notifications_none_rounded, Icons.public_rounded, Icons.lock_outline_rounded]) {
+      expect(find.descendant(of: card, matching: find.byIcon(icon)), findsOneWidget);
+    }
   });
 }

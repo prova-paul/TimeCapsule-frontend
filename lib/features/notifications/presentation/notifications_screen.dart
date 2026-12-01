@@ -68,7 +68,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                     ),
                   ),
                 ),
-              if (value.nextCursor != null) Center(child: TextButton(onPressed: controller.loadMore, child: const Text('Load more'))),
+              if (value.nextCursor != null) OutlinedButton(onPressed: controller.loadMore, child: const Text('Load more')),
             ],
           ),
         AsyncError(:final error) => Center(child: Text(messageFor(error))),

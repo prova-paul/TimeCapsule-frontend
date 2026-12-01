@@ -37,6 +37,17 @@ class LandingScreen extends StatelessWidget {
           icon: const Icon(Icons.arrow_forward_rounded),
           label: const Text('Create your account'),
         ),
+        Align(
+          alignment: wide ? Alignment.centerLeft : Alignment.center,
+          child: TextButton(
+            key: const Key('or-log-in'),
+            onPressed: () => context.go('/login'),
+            child: Text.rich(TextSpan(children: [
+              TextSpan(text: 'or ', style: text.bodyMedium),
+              const TextSpan(text: 'Log in'),
+            ])),
+          ),
+        ),
       ],
     );
     final photo = ConstrainedBox(

@@ -350,16 +350,31 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
   Widget _sealedView(TextTheme text) {
     final draft = ref.watch(draftControllerProvider(widget.id)).value;
     final date = draft?.openingDate ?? _openingDate;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpacing.lg,
-      children: [
-        Semantics(header: true, child: Text(draft?.title ?? _title.text, style: text.headlineMedium)),
-        if (_error is NotDraftError) Semantics(liveRegion: true, child: Text(messageFor(_error!))),
-        Text(date == null ? 'This capsule is sealed.' : 'This capsule is sealed. It opens on ${MaterialLocalizations.of(context).formatFullDate(date)}.'),
-        // shortcut: Capsule Details (#16) replaces this view once it exists.
-        Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => context.go('/'), child: const Text('Done'))),
-      ],
+    final onNight = text.bodyLarge!.copyWith(color: AppColors.starlight);
+    return Container(
+      key: const Key('sealed-card'),
+      padding: const EdgeInsets.all(AppSpacing.xxl),
+      decoration: const BoxDecoration(gradient: AppGradients.night, borderRadius: BorderRadius.all(Radius.circular(AppRadius.dialog)), boxShadow: AppShadows.raised),
+      child: Column(spacing: AppSpacing.lg, children: [
+        const CircleAvatar(radius: 36, backgroundColor: AppColors.petal, child: Icon(Icons.lock_rounded, size: 32, color: AppColors.midnight)),
+        Text('Sealed', style: text.labelLarge!.copyWith(color: AppColors.petal, letterSpacing: 1.2)),
+        Semantics(header: true, child: Text(draft?.title ?? _title.text, textAlign: TextAlign.center, style: text.headlineMedium!.copyWith(color: AppColors.surface))),
+        if (_error is NotDraftError) Semantics(liveRegion: true, child: Text(messageFor(_error!), style: onNight)),
+        Text(
+          date == null ? 'This capsule is sealed.' : 'This capsule is sealed. It opens on ${MaterialLocalizations.of(context).formatFullDate(date)}.',
+          textAlign: TextAlign.center,
+          style: onNight,
+        ),
+        Text('Until then, keep dreaming…', style: scriptTextStyle.copyWith(color: AppColors.petal)),
+        Wrap(alignment: WrapAlignment.center, spacing: AppSpacing.sm, runSpacing: AppSpacing.sm, children: [
+          if (_draftId case final id?) FilledButton(onPressed: () => context.go('/capsules/$id'), child: const Text('View capsule')),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: AppColors.surface),
+            onPressed: () => context.go('/'),
+            child: const Text('Done'),
+          ),
+        ]),
+      ]),
     );
   }
 
@@ -407,26 +422,43 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
     final cover = Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: AppSpacing.sm, children: [
       ClipRRect(
         key: const Key('editor-cover'),
-        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.card)),
+        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.dialog)),
         child: AspectRatio(
           aspectRatio: wide ? 4 / 3.2 : AppSizes.coverAspect,
           child: _coverUrl == null
-              ? const CoverPlaceholder()
+              // The empty box is the upload button (mobile design).
+              ? Material(
+                  child: Ink(
+                    decoration: const BoxDecoration(gradient: AppGradients.blush),
+                    child: InkWell(
+                      onTap: _uploadProgress == null ? _pickCover : null,
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, spacing: AppSpacing.sm, children: [
+                        const CircleAvatar(
+                          radius: 28,
+                          backgroundColor: AppColors.surface,
+                          child: Icon(Icons.photo_camera_outlined, color: AppColors.primaryStrong),
+                        ),
+                        Text('Upload a cover photo', style: text.titleSmall!.copyWith(color: AppColors.heading)),
+                        Text('JPG, PNG or WebP, up to 10 MB', style: text.labelMedium),
+                      ]),
+                    ),
+                  ),
+                )
               : Image.network(_coverUrl!, fit: BoxFit.cover, semanticLabel: 'Cover image', errorBuilder: (_, _, _) => const CoverPlaceholder()),
         ),
       ),
       if (_uploadProgress case final p?) LinearProgressIndicator(value: p),
       if (_coverError ?? (missing.contains('cover') ? 'Add a cover to seal.' : null) case final e?)
         Semantics(liveRegion: true, child: Text(e, style: text.bodyMedium!.copyWith(color: AppColors.error))),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton.icon(
-          onPressed: _uploadProgress == null ? _pickCover : null,
-          icon: const Icon(Icons.photo_camera_rounded),
-          label: Text(_coverUrl == null ? 'Add cover' : 'Replace cover'),
+      if (_coverUrl != null)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: _uploadProgress == null ? _pickCover : null,
+            icon: const Icon(Icons.photo_camera_rounded),
+            label: const Text('Replace cover'),
+          ),
         ),
-      ),
-      Text('JPG, PNG or WebP, up to 10 MB.', style: text.labelMedium),
     ]);
 
     final words = section([
@@ -442,11 +474,16 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
       ),
       if (missing.contains('category')) Text('Choose a category to seal.', style: text.labelMedium!.copyWith(color: AppColors.error)),
       if (_category == Category.other) _counted(_label, 'Custom label', Limits.customLabel, 'customLabel'),
-      _counted(_message, 'Message', Limits.message, 'message', minLines: 8),
       Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton.icon(onPressed: _writeWithAi, icon: const Icon(Icons.auto_awesome_rounded), label: const Text('Write with AI')),
+        alignment: Alignment.centerRight,
+        child: FilledButton.tonalIcon(
+          style: AppButtonStyles.secondary,
+          onPressed: _writeWithAi,
+          icon: const Icon(Icons.auto_awesome_rounded, size: AppSizes.iconDense),
+          label: const Text('Write with AI'),
+        ),
       ),
+      _counted(_message, 'Message', Limits.message, 'message', minLines: 8),
     ]);
 
     final when = section([
@@ -505,7 +542,20 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
             spacing: AppSpacing.lg,
             children: [
               Row(children: [
-                Expanded(child: Semantics(header: true, child: Text(_draftId == null ? 'New capsule' : 'Edit draft', style: text.headlineMedium))),
+                Expanded(
+                  child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: AppSpacing.sm, runSpacing: AppSpacing.xs, children: [
+                    Semantics(header: true, child: Text(_draftId == null ? 'New capsule' : 'Edit draft', style: text.headlineMedium)),
+                    Container(
+                      key: const Key('draft-chip'),
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 2),
+                      decoration: const ShapeDecoration(shape: StadiumBorder(side: BorderSide(color: AppColors.primaryStrong)), color: AppColors.surface),
+                      child: Row(mainAxisSize: MainAxisSize.min, spacing: 4, children: [
+                        const Icon(Icons.edit_outlined, size: 14, color: AppColors.primaryStrong),
+                        Text('Draft', style: text.labelMedium!.copyWith(color: AppColors.primaryStrong)),
+                      ]),
+                    ),
+                  ]),
+                ),
                 if (wide) actions,
               ]),
               if (error is OfflineError)

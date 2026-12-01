@@ -7,7 +7,6 @@ import 'dart:typed_data';
 
 import 'package:time_capsule/core/errors/app_error.dart';
 import 'package:time_capsule/core/files/image_picker.dart';
-import 'package:time_capsule/core/widgets/capsule_card.dart';
 import 'package:time_capsule/core/routing/app_router.dart';
 import 'package:time_capsule/features/capsule_editor/domain/capsule_draft.dart';
 import 'package:time_capsule/features/ai_assistant/domain/ai_repository.dart';
@@ -328,14 +327,23 @@ void main() {
     PickedImage image(String mime, int size) => PickedImage(name: 'cover', bytes: Uint8List(size), mimeType: mime);
 
     Future<void> addCover(WidgetTester tester) async {
-      await tester.tap(find.widgetWithText(TextButton, 'Add cover'));
+      await tester.tap(find.text('Upload a cover photo'));
       await tester.pumpAndSettle();
     }
+
+    testWidgets('Matches the mobile design: a Draft chip by the title, the empty cover box is the upload button', (tester) async {
+      await start(tester, '/capsules/c1/edit');
+      expect(find.descendant(of: find.byKey(const Key('draft-chip')), matching: find.text('Draft')), findsOneWidget);
+      final box = find.byKey(const Key('editor-cover'));
+      expect(find.descendant(of: box, matching: find.text('Upload a cover photo')), findsOneWidget);
+      expect(find.descendant(of: box, matching: find.text('JPG, PNG or WebP, up to 10 MB')), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'Add cover'), findsNothing);
+    });
 
     testWidgets('A Draft without a cover shows the placeholder; adding one shows it 16:9', (tester) async {
       picked = image('image/png', 1000);
       await start(tester, '/capsules/c1/edit');
-      expect(find.byType(CoverPlaceholder), findsOneWidget);
+      expect(find.text('Upload a cover photo'), findsOneWidget); // the empty box
       await addCover(tester);
       expect(drafts.covers, ['cover']);
       final img = tester.widget<Image>(find.byType(Image));
@@ -419,6 +427,11 @@ void main() {
       expect(find.textContaining('This capsule is sealed'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Save draft'), findsNothing);
       expect(find.byType(TextField), findsNothing);
+      // A Midnight confirmation card that leads to the sealed Capsule.
+      expect(find.byKey(const Key('sealed-card')), findsOneWidget);
+      await tester.tap(find.text('View capsule'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('sealed-card')), findsNothing);
     });
 
     testWidgets('Stale tab: saving a sealed Capsule shows the approved text and drops edits', (tester) async {
@@ -510,7 +523,7 @@ void main() {
 
   group('AI Message Assistant', () {
     Future<void> openAssistant(WidgetTester tester) async {
-      await tester.tap(find.widgetWithText(TextButton, 'Write with AI'));
+      await tester.tap(find.text('Write with AI'));
       await tester.pumpAndSettle();
     }
 

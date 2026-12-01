@@ -231,6 +231,13 @@ void main() {
       expect(find.widgetWithText(FilledButton, 'Log in'), findsOneWidget);
     });
 
+    testWidgets('Landing: "or Log in" under the call to action opens Log in', (tester) async {
+      await start(tester);
+      await tester.tap(find.byKey(const Key('or-log-in')));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(FilledButton, 'Log in'), findsOneWidget);
+    });
+
     testWidgets('Eye toggle shows and hides the password (no confirm field, C-10)', (tester) async {
       await start(tester, location: '/sign-up');
       TextField password() => tester.widget<TextField>(find.widgetWithText(TextField, 'Password'));

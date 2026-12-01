@@ -41,10 +41,11 @@ class TimelineFiltersController extends Notifier<TimelineFilters> {
 final timelineFiltersProvider = NotifierProvider<TimelineFiltersController, TimelineFilters>(TimelineFiltersController.new);
 
 class TimelineList {
-  const TimelineList(this.items, this.nextCursor);
+  const TimelineList(this.items, this.nextCursor, [this.counts = const {}]);
 
   final List<TimelineItem> items;
   final String? nextCursor;
+  final Map<DisplayStatus, int> counts;
 }
 
 class TimelineController extends AsyncNotifier<TimelineList> {
@@ -60,7 +61,7 @@ class TimelineController extends AsyncNotifier<TimelineList> {
     ref.watch(timelineFiltersProvider);
     ref.watch(viewPrefsProvider.select((p) => p.sort));
     final page = await ref.read(timelineRepositoryProvider).page(_query);
-    return TimelineList(page.items, page.nextCursor);
+    return TimelineList(page.items, page.nextCursor, page.counts);
   }
 
   /// Infinite scroll: one request at a time.
@@ -70,7 +71,7 @@ class TimelineController extends AsyncNotifier<TimelineList> {
     _loadingMore = true;
     try {
       final page = await ref.read(timelineRepositoryProvider).page(_query, cursor: current!.nextCursor);
-      state = AsyncData(TimelineList([...current.items, ...page.items], page.nextCursor));
+      state = AsyncData(TimelineList([...current.items, ...page.items], page.nextCursor, page.counts));
     } finally {
       _loadingMore = false;
     }

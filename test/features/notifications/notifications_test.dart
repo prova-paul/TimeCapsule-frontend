@@ -109,7 +109,7 @@ void main() {
     expect(find.text('Capsule sealed for you'), findsOneWidget);
     expect(find.text('Capsule 0'), findsOneWidget);
     expect(find.text('Tuesday, January 1, 2030'), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, 'Load more'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Load more'));
     await tester.pumpAndSettle();
     expect(find.text('Old one'), findsOneWidget);
   });
@@ -126,7 +126,7 @@ void main() {
   testWidgets('Restyle (#36): a card per Notification with a type icon and an unread dot, no avatars', (tester) async {
     await start(tester, '/notifications');
     expect(find.byKey(const Key('unread-dot')), findsNWidgets(2));
-    expect(find.byType(CircleAvatar), findsNothing);
+    expect(find.descendant(of: find.byKey(const Key('notification-card')), matching: find.byType(CircleAvatar)), findsNothing);
     expect(find.byKey(const Key('notification-card')), findsNWidgets(3));
   });
 }

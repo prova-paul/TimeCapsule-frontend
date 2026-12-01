@@ -39,6 +39,8 @@ abstract final class AppColors {
 
 /// Colours for decorative illustrations only (flowers, polaroid scenes); never for text.
 abstract final class AppArt {
+  /// The unlocked letter's warm paper.
+  static const paper = Color(0xFFFFFBF6);
   static const petal = Color(0xFFF3A9C0);
   static const petalLight = Color(0xFFFBD3DF);
   static const petalDeep = Color(0xFFE8749C);

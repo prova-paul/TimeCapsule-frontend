@@ -113,10 +113,10 @@ class _SunsetPainter extends CustomPainter {
 
 /// A tilted polaroid with a handwritten-style caption.
 class Polaroid extends StatelessWidget {
-  const Polaroid({super.key, required this.child, required this.caption, this.angle = .07});
+  const Polaroid({super.key, required this.child, this.caption, this.angle = .07});
 
   final Widget child;
-  final String caption;
+  final String? caption;
   final double angle;
 
   @override
@@ -129,7 +129,7 @@ class Polaroid extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, AppSpacing.lg),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, spacing: AppSpacing.md, children: [
                 AspectRatio(aspectRatio: 1, child: ClipRRect(borderRadius: const BorderRadius.all(Radius.circular(2)), child: child)),
-                Text(caption, textAlign: TextAlign.right, style: scriptTextStyle.copyWith(color: AppColors.heading)),
+                if (caption case final caption?) Text(caption, textAlign: TextAlign.right, style: scriptTextStyle.copyWith(color: AppColors.heading)),
               ]),
             ),
           ),

@@ -15,6 +15,7 @@ TimelineItem timelineItemFromJson(Map<String, dynamic> j) => TimelineItem(
       coverUrl: j['coverUrl'] as String?,
       displayStatus: DisplayStatus.values.byName(j['displayStatus'] as String),
       role: CapsuleRole.values.byName(j['role'] as String),
+      senderName: j['senderName'] as String?,
     );
 
 class DioTimelineRepository implements TimelineRepository {
@@ -36,6 +37,10 @@ class DioTimelineRepository implements TimelineRepository {
       return TimelinePage(
         items: [for (final i in res.data!['items'] as List) timelineItemFromJson(i as Map<String, dynamic>)],
         nextCursor: res.data!['nextCursor'] as String?,
+        counts: {
+          for (final MapEntry(:key, :value) in ((res.data!['counts'] as Map<String, dynamic>?) ?? const {}).entries)
+            DisplayStatus.values.byName(key): value as int,
+        },
       );
     } catch (e, st) {
       throw appErrorFrom(e, stack: st, report: report);

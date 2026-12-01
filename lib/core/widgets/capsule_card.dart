@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 import 'status_badge.dart';
+import 'user_avatar.dart';
 
 /// Card shell for the Timeline; titles are always plain text.
 class CapsuleCard extends StatelessWidget {
@@ -13,6 +14,7 @@ class CapsuleCard extends StatelessWidget {
     this.cover,
     this.countdown,
     this.onTap,
+    this.sender,
   });
 
   final String title;
@@ -21,6 +23,9 @@ class CapsuleCard extends StatelessWidget {
   final Widget? cover;
   final Widget? countdown;
   final VoidCallback? onTap;
+
+  /// Who sent a received Capsule ("From Rafi").
+  final String? sender;
 
   @override
   Widget build(BuildContext context) {
@@ -61,6 +66,11 @@ class CapsuleCard extends StatelessWidget {
                     ),
                     Text(title, style: text.titleMedium, maxLines: 2, overflow: TextOverflow.ellipsis),
                     Text(metadata, style: text.labelMedium, maxLines: 2, overflow: TextOverflow.ellipsis),
+                    if (sender case final sender?)
+                      Row(spacing: AppSpacing.xs, children: [
+                        UserAvatar(name: sender, radius: 9),
+                        Flexible(child: Text('From $sender', style: text.labelMedium, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                      ]),
                   ],
                 ),
               ),

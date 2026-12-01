@@ -7,6 +7,7 @@ import '../../../core/files/image_picker.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/password_field.dart';
 import '../../../core/widgets/character_counter.dart';
+import '../../../core/widgets/user_avatar.dart';
 import '../domain/profile_repository.dart';
 import '../providers.dart';
 import 'profile_controllers.dart';
@@ -36,7 +37,6 @@ class ProfileSettingsScreen extends ConsumerWidget {
                     AsyncError(:final error) => Text(messageFor(error)),
                     _ => const Center(child: CircularProgressIndicator()),
                   },
-                  const _PasswordRow(),
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton(onPressed: () => ref.read(sessionProvider.notifier).logout(), child: const Text('Log out')),
@@ -105,53 +105,84 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
     final text = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpacing.md,
+      spacing: AppSpacing.lg,
       children: [
         Column(
           spacing: AppSpacing.sm,
           children: [
-            CircleAvatar(
-              radius: AppSpacing.xxxl,
-              backgroundColor: AppColors.secondary,
-              foregroundImage: widget.profile.avatarUrl == null ? null : NetworkImage(widget.profile.avatarUrl!),
-              // Expired or blocked URL: fall back to the initial.
-              onForegroundImageError: widget.profile.avatarUrl == null ? null : (_, _) {},
-              child: ExcludeSemantics(child: Text(widget.profile.fullName.characters.firstOrNull?.toUpperCase() ?? '')),
-            ),
-            TextButton.icon(onPressed: _pickAvatar, icon: const Icon(Icons.photo_camera_rounded), label: const Text('Change photo')),
-            Text(widget.profile.fullName, style: text.titleLarge),
+            Stack(clipBehavior: Clip.none, children: [
+              UserAvatar(key: const Key('profile-avatar'), name: widget.profile.fullName, url: widget.profile.avatarUrl, radius: 52),
+              Positioned(
+                right: -6,
+                bottom: -6,
+                child: Material(
+                  color: AppColors.surface,
+                  shape: const CircleBorder(),
+                  elevation: 2,
+                  child: IconButton(
+                    tooltip: 'Change photo',
+                    onPressed: _pickAvatar,
+                    icon: const Icon(Icons.photo_camera_outlined, color: AppColors.primaryStrong, size: AppSizes.iconDense),
+                  ),
+                ),
+              ),
+            ]),
+            Text(widget.profile.fullName, style: text.headlineSmall),
           ],
         ),
-        Text('Email', style: text.labelMedium),
-        Text(widget.profile.email, style: text.bodyLarge),
-        ValueListenableBuilder(
-          valueListenable: _name,
-          builder: (context, value, _) => TextField(
-            controller: _name,
-            maxLength: 80,
-            decoration: InputDecoration(labelText: 'Full name', counter: CharacterCounter(length: value.text.length, max: 80)),
+        _Section(children: [
+          ValueListenableBuilder(
+            valueListenable: _name,
+            builder: (context, value, _) => TextField(
+              controller: _name,
+              maxLength: 80,
+              decoration: InputDecoration(labelText: 'Full name', counter: CharacterCounter(length: value.text.length, max: 80)),
+            ),
           ),
-        ),
-        SwitchListTile(
-          title: const Text('Reminders'),
-          subtitle: const Text('In-app reminders 7 days and 1 day before a capsule opens'),
-          value: _reminders,
-          onChanged: (v) => setState(() => _reminders = v),
-        ),
-        ListTile(
-          title: const Text('Home time zone'),
-          subtitle: Text(_zone),
-          trailing: const Icon(Icons.search_rounded),
-          onTap: _pickZone,
-        ),
+          Text('Email', style: text.labelLarge),
+          Text(widget.profile.email, style: text.bodyLarge),
+        ]),
+        _Section(key: const Key('settings-card'), padding: EdgeInsets.zero, children: [
+          SwitchListTile(
+            secondary: const Icon(Icons.notifications_none_rounded, color: AppColors.primaryStrong),
+            title: const Text('Reminders'),
+            subtitle: const Text('In-app reminders 7 days and 1 day before a capsule opens'),
+            value: _reminders,
+            onChanged: (v) => setState(() => _reminders = v),
+          ),
+          ListTile(
+            leading: const Icon(Icons.public_rounded, color: AppColors.primaryStrong),
+            title: const Text('Home time zone'),
+            subtitle: Text(_zone),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: _pickZone,
+          ),
+          const _PasswordRow(),
+        ]),
         if (_status case final status?) Semantics(liveRegion: true, child: Text(status)),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FilledButton(onPressed: _saving ? null : _save, child: const Text('Save changes')),
-        ),
+        FilledButton(onPressed: _saving ? null : _save, child: const Text('Save changes')),
       ],
     );
   }
+}
+
+/// A white rounded card on Material, so list-tile ink shows.
+class _Section extends StatelessWidget {
+  const _Section({super.key, required this.children, this.padding = const EdgeInsets.all(AppSpacing.lg)});
+
+  final List<Widget> children;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: AppColors.surface,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.card)),
+        child: Padding(
+          padding: padding,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: padding == EdgeInsets.zero ? 0 : AppSpacing.sm, children: children),
+        ),
+      );
 }
 
 /// "Change password" opens a dialog (C-18); the result shows on the page.
@@ -172,18 +203,14 @@ class _PasswordRowState extends State<_PasswordRow> {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Material(
-          color: AppColors.surface,
-          borderRadius: const BorderRadius.all(Radius.circular(AppRadius.card)),
-          child: ListTile(
-            leading: const Icon(Icons.lock_outline_rounded, color: AppColors.primary),
-            title: const Text('Change password'),
-            subtitle: const Text('You stay signed in on this device'),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: _open,
-          ),
+        ListTile(
+          leading: const Icon(Icons.lock_outline_rounded, color: AppColors.primaryStrong),
+          title: const Text('Change password'),
+          subtitle: const Text('You stay signed in on this device'),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: _open,
         ),
-        if (_changed) Padding(padding: const EdgeInsets.only(top: AppSpacing.sm), child: Semantics(liveRegion: true, child: const Text('Password changed.'))),
+        if (_changed) Padding(padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.md), child: Semantics(liveRegion: true, child: const Text('Password changed.'))),
       ]);
 }
 

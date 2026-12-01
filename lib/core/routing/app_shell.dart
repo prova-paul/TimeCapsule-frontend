@@ -4,8 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/notifications/presentation/notification_bell.dart';
 import '../../features/notifications/presentation/notifications_controllers.dart';
+import '../../features/profile/presentation/profile_controllers.dart';
 import '../theme/app_theme.dart';
 import '../theme/breakpoints.dart';
+import '../widgets/user_avatar.dart';
 
 // Composes features like the router does; features still never import each other.
 
@@ -42,11 +44,12 @@ class AppShell extends StatelessWidget {
   }
 }
 
-class _TopBar extends StatelessWidget {
+class _TopBar extends ConsumerWidget {
   const _TopBar();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profile = ref.watch(profileControllerProvider).value;
     final wide = MediaQuery.sizeOf(context).width >= expandedMin;
     return Material(
       color: AppColors.background,
@@ -59,7 +62,18 @@ class _TopBar extends StatelessWidget {
             const Spacer(),
             if (wide) IconButton(tooltip: 'Timeline', onPressed: () => context.go('/timeline'), icon: const Icon(Icons.home_rounded)),
             const NotificationBell(),
-            IconButton(tooltip: 'Profile settings', onPressed: () => context.go('/settings'), icon: const Icon(Icons.account_circle_rounded)),
+            Tooltip(
+              message: 'Profile settings',
+              child: InkWell(
+                key: const Key('top-avatar'),
+                customBorder: const CircleBorder(),
+                onTap: () => context.go('/settings'),
+                child: SizedBox.square(
+                  dimension: AppSizes.target,
+                  child: Center(child: UserAvatar(name: profile?.fullName ?? '', url: profile?.avatarUrl)),
+                ),
+              ),
+            ),
           ]),
         ),
       ),
@@ -168,8 +182,9 @@ class _BottomNav extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unread = ref.watch(unreadCountProvider).value ?? 0;
-    Widget item(String label, String path, IconData icon, {int count = 0}) {
-      final active = location.startsWith(path);
+    Widget item(String label, String path, IconData icon, IconData activeIcon, {int count = 0}) {
+      // A Capsule opened from the Timeline still belongs to Home.
+      final active = location.startsWith(path) || (path == '/timeline' && location.startsWith('/capsules/'));
       final color = active ? AppColors.primaryStrong : AppColors.textSecondary;
       return Expanded(
         child: Semantics(
@@ -179,9 +194,16 @@ class _BottomNav extends ConsumerWidget {
             onTap: () => context.go(path),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 56),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, spacing: 2, children: [
-                ExcludeSemantics(child: Badge(label: Text('$count'), isLabelVisible: count > 0, child: Icon(icon, color: color))),
+              child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, spacing: 2, children: [
+                ExcludeSemantics(child: Badge(label: Text('$count'), isLabelVisible: count > 0, child: Icon(active ? activeIcon : icon, color: color))),
                 Text(label, style: Theme.of(context).textTheme.labelSmall!.copyWith(color: color)),
+                AnimatedContainer(
+                  key: active ? const Key('nav-active-dot') : null,
+                  duration: AppDurations.fast,
+                  width: 4,
+                  height: 4,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: active ? AppColors.primaryStrong : Colors.transparent),
+                ),
               ]),
             ),
           ),
@@ -200,28 +222,32 @@ class _BottomNav extends ConsumerWidget {
           boxShadow: AppShadows.raised,
         ),
         child: Row(children: [
-          item('Timeline', '/timeline', Icons.home_rounded),
-          item('Notifications', '/notifications', Icons.notifications_rounded, count: unread),
+          item('Home', '/timeline', Icons.home_outlined, Icons.home_rounded),
+          item('Notifications', '/notifications', Icons.notifications_none_rounded, Icons.notifications_rounded, count: unread),
           Expanded(
             child: Center(
+              heightFactor: 1,
               child: Semantics(
                 label: 'New capsule',
                 button: true,
                 excludeSemantics: true,
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () => context.go('/capsules/new'),
-                  child: Ink(
-                    width: 52,
-                    height: 52,
-                    decoration: const BoxDecoration(shape: BoxShape.circle, gradient: AppGradients.rose, boxShadow: AppShadows.raised),
-                    child: const Icon(Icons.add_rounded, color: AppColors.surface),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => context.go('/capsules/new'),
+                    child: Ink(
+                      width: 52,
+                      height: 52,
+                      decoration: const BoxDecoration(shape: BoxShape.circle, gradient: AppGradients.rose, boxShadow: AppShadows.raised),
+                      child: const Icon(Icons.add_rounded, color: AppColors.surface),
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-          item('Profile', '/settings', Icons.person_rounded),
+          item('Profile', '/settings', Icons.person_outline_rounded, Icons.person_rounded),
         ]),
       ),
     );

@@ -76,7 +76,7 @@ class _LockedState extends ConsumerState<_Locked> {
     }
 
     final local = d.unlockAt?.toLocal();
-    final recipient = d.recipientName == null ? null : 'For ${d.recipientName}${d.recipientEmail == null ? '' : ' (${d.recipientEmail})'}';
+    final recipient = d.recipientIsSelf ? 'You' : d.recipientName == null ? null : '${d.recipientName}${d.recipientEmail == null ? '' : ' (${d.recipientEmail})'}';
     final upcoming = left != null && left <= const Duration(days: 30);
     return Center(
       child: ConstrainedBox(
@@ -90,7 +90,11 @@ class _LockedState extends ConsumerState<_Locked> {
               padding: const EdgeInsets.all(AppSpacing.xl),
               decoration: const BoxDecoration(gradient: AppGradients.night, borderRadius: BorderRadius.all(Radius.circular(AppRadius.dialog)), boxShadow: AppShadows.raised),
               child: Column(spacing: AppSpacing.md, children: [
-                Align(alignment: Alignment.centerRight, child: StatusBadge(status: upcoming ? BadgeStatus.upcoming : BadgeStatus.sealed)),
+                Row(children: [
+                  _Back(color: AppColors.surface),
+                  const Spacer(),
+                  StatusBadge(status: upcoming ? BadgeStatus.upcoming : BadgeStatus.sealed),
+                ]),
                 const GlowingHourglass(size: 140),
                 Semantics(
                   header: true,
@@ -115,6 +119,20 @@ class _LockedState extends ConsumerState<_Locked> {
               ]),
             ),
             const SizedBox(height: AppSpacing.xl),
+            DecoratedBox(
+              key: const Key('locked-info'),
+              decoration: const BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.all(Radius.circular(AppRadius.card)), boxShadow: AppShadows.raised),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: AppSpacing.sm, children: [
+                  if (recipient != null) _Fact('For', recipient),
+                  if (local != null) _Fact('Opens', dates.formatFullDate(local)),
+                  if (_categoryLabel(d) case final category?) _Fact('Category', category),
+                  Text('The message and photos stay hidden until the day. Not even you can open it early.', style: text.bodyMedium),
+                ]),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xl),
             ClipRRect(
               borderRadius: const BorderRadius.all(Radius.circular(AppRadius.card)),
               child: AspectRatio(
@@ -124,10 +142,6 @@ class _LockedState extends ConsumerState<_Locked> {
                     : Image.network(d.coverUrl!, fit: BoxFit.cover, semanticLabel: 'Cover image', errorBuilder: (_, _, _) => const CoverPlaceholder()),
               ),
             ),
-            const SizedBox(height: AppSpacing.lg),
-            if (recipient != null) Text(recipient, style: text.bodyLarge),
-            const SizedBox(height: AppSpacing.sm),
-            Text('The message and photos stay hidden until then.', style: text.bodyMedium),
             // Reopen later (spec: Invite Message after sealing); never for a Self-addressed Capsule.
             if (d.isOwner && !d.recipientIsSelf && d.recipientName != null && d.recipientEmail != null)
               Align(
@@ -158,6 +172,7 @@ class _Unlocked extends ConsumerStatefulWidget {
 class _UnlockedState extends ConsumerState<_Unlocked> with SingleTickerProviderStateMixin {
   // First open: night to dawn in 1.2 s, then the letter (C-16); none under reduced motion.
   late final _dawn = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200));
+  final _photos = GlobalKey();
   var _showDawn = false;
 
   @override
@@ -188,7 +203,9 @@ class _UnlockedState extends ConsumerState<_Unlocked> with SingleTickerProviderS
   Widget build(BuildContext context) {
     final d = widget.details;
     final text = Theme.of(context).textTheme;
-    final who = d.isOwner ? (d.recipientName == null ? null : 'For ${d.recipientName}') : null;
+    final who = !d.isOwner ? null : d.recipientIsSelf ? 'For you' : d.recipientName == null ? null : 'For ${d.recipientName}';
+    final title = (d.title?.isNotEmpty ?? false) ? d.title! : 'Untitled capsule';
+    final memories = [?d.coverUrl, for (final p in d.photos) p.url].take(3).toList();
     final page = Center(
       child: ConstrainedBox(
         key: const Key('reading-column'),
@@ -197,30 +214,59 @@ class _UnlockedState extends ConsumerState<_Unlocked> with SingleTickerProviderS
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.xl, AppSpacing.xl, 0),
             sliver: SliverList.list(children: [
-            ClipRRect(
-              borderRadius: const BorderRadius.all(Radius.circular(AppRadius.card)),
-              child: AspectRatio(
-                aspectRatio: AppSizes.coverAspect,
-                child: d.coverUrl == null
-                    ? const CoverPlaceholder()
-                    : Image.network(d.coverUrl!, fit: BoxFit.cover, semanticLabel: 'Cover image', errorBuilder: (_, _, _) => const CoverPlaceholder()),
+            Row(children: [const _Back(color: AppColors.heading), const Spacer(), const StatusBadge(status: BadgeStatus.unlocked)]),
+            const SizedBox(height: AppSpacing.sm),
+            Semantics(
+              header: true,
+              child: Text(
+                [title, if (d.openingDate != null) 'opened ${MaterialLocalizations.of(context).formatMediumDate(d.openingDate!)}'].join(' · '),
+                textAlign: TextAlign.center,
+                style: text.titleSmall!.copyWith(color: AppColors.primaryStrong),
               ),
             ),
-            const SizedBox(height: AppSpacing.xl),
-            const Align(alignment: Alignment.centerLeft, child: StatusBadge(status: BadgeStatus.unlocked)),
-            const SizedBox(height: AppSpacing.md),
-            Semantics(header: true, child: Text((d.title?.isNotEmpty ?? false) ? d.title! : 'Untitled capsule', style: text.headlineMedium)),
-            if (who != null) Text(who, style: text.bodyLarge),
-            if (d.openingDate != null) Text('Opened on ${MaterialLocalizations.of(context).formatFullDate(d.openingDate!)}', style: text.bodyMedium),
-            const SizedBox(height: AppSpacing.xl),
+            if (who != null) Text(who, textAlign: TextAlign.center, style: text.bodyMedium),
+            const SizedBox(height: AppSpacing.lg),
             DecoratedBox(
               key: const Key('letter-card'),
-              decoration: const BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.all(Radius.circular(AppRadius.control)), boxShadow: AppShadows.raised),
-              child: Padding(padding: const EdgeInsets.all(AppSpacing.xxl), child: Text(d.message ?? '', style: messageTextStyle)),
+              decoration: const BoxDecoration(color: AppArt.paper, borderRadius: BorderRadius.all(Radius.circular(AppRadius.control)), boxShadow: AppShadows.raised),
+              child: CustomPaint(
+                key: const Key('ruled-paper'),
+                painter: const _RuledPaper(),
+                child: Padding(padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.xxl, AppSpacing.xl, AppSpacing.xxl), child: Text(d.message ?? '', style: messageTextStyle)),
+              ),
             ),
-            if (d.photos.isNotEmpty) ...[
+            if (memories.isNotEmpty) ...[
               const SizedBox(height: AppSpacing.xxl),
-              Semantics(header: true, child: Text('Photos', style: text.titleLarge)),
+              SizedBox(
+                key: const Key('memories-row'),
+                height: 170,
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  for (final (i, url) in memories.indexed)
+                    Transform.translate(
+                      offset: Offset(memories.length == 1 ? 0 : (1 - i) * 14.0, i == 1 ? -10 : 0),
+                      child: SizedBox(
+                        width: 120,
+                        child: Polaroid(
+                          angle: memories.length == 1 ? 0 : (i - 1) * .1,
+                          child: Image.network(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => const CoverPlaceholder()),
+                        ),
+                      ),
+                    ),
+                ]),
+              ),
+            ],
+            if (d.photos.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.xl),
+              FilledButton(
+                onPressed: () => Scrollable.ensureVisible(_photos.currentContext!, duration: AppDurations.slow, curve: AppCurves.standard),
+                child: const Text('Explore your memories'),
+              ),
+              const SizedBox(height: AppSpacing.xxl),
+              Row(key: _photos, children: [
+                Semantics(header: true, child: Text('Photos', style: text.titleLarge)),
+                const Spacer(),
+                Text(d.photos.length == 1 ? '1 photo' : '${d.photos.length} photos', style: text.bodyMedium),
+              ]),
               const SizedBox(height: AppSpacing.md),
             ],
           ]),
@@ -272,6 +318,61 @@ class _UnlockedState extends ConsumerState<_Unlocked> with SingleTickerProviderS
       ),
     ]);
   }
+}
+
+String? _categoryLabel(CapsuleDetails d) => switch (d.category) {
+      null || '' => null,
+      'other' when d.customLabel?.isNotEmpty ?? false => d.customLabel,
+      final c => '${c[0].toUpperCase()}${c.substring(1)}',
+    };
+
+/// Back to where the reader came from, else the Timeline.
+class _Back extends StatelessWidget {
+  const _Back({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        tooltip: 'Back',
+        onPressed: () => context.canPop() ? context.pop() : context.go('/timeline'),
+        icon: Icon(Icons.arrow_back_rounded, color: color),
+      );
+}
+
+/// One "label  value" line of the Locked facts card.
+class _Fact extends StatelessWidget {
+  const _Fact(this.label, this.value);
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SizedBox(width: 96, child: Text(label, style: text.bodyMedium)),
+      Expanded(child: Text(value, style: text.titleSmall!.copyWith(color: AppColors.heading))),
+    ]);
+  }
+}
+
+/// Faint ruled lines under the letter, one per 30 px line of the message style.
+class _RuledPaper extends CustomPainter {
+  const _RuledPaper();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final line = Paint()
+      ..color = AppColors.secondary
+      ..strokeWidth = 1;
+    for (var y = AppSpacing.xxl + 30.0; y < size.height - AppSpacing.lg; y += 30) {
+      canvas.drawLine(Offset(AppSpacing.lg, y), Offset(size.width - AppSpacing.lg, y), line);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RuledPaper oldDelegate) => false;
 }
 
 /// Days : Hours : Mins with colons (C-15).

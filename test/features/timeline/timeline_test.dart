@@ -34,7 +34,11 @@ class FakeTimeline implements TimelineRepository {
     queries.add((query, cursor));
     final start = cursor == null ? 0 : int.parse(cursor);
     final end = (start + 20).clamp(0, items.length);
-    return TimelinePage(items: items.sublist(start, end), nextCursor: end < items.length ? '$end' : null);
+    return TimelinePage(
+      items: items.sublist(start, end),
+      nextCursor: end < items.length ? '$end' : null,
+      counts: {for (final st in DisplayStatus.values) st: items.where((i) => i.displayStatus == st).length},
+    );
   }
 }
 
@@ -51,8 +55,8 @@ class MemoryPrefs implements ViewPrefsStore {
 
 final now = DateTime.utc(2026, 12, 1, 12);
 
-TimelineItem sealedItem(String title, DisplayStatus status, Duration unlockIn, {CapsuleRole role = CapsuleRole.created}) => TimelineItem(
-      id: title, title: title, category: 'personal', openingDate: now.add(unlockIn), unlockAt: now.add(unlockIn), displayStatus: status, role: role);
+TimelineItem sealedItem(String title, DisplayStatus status, Duration unlockIn, {CapsuleRole role = CapsuleRole.created, String? sender}) => TimelineItem(
+      id: title, title: title, category: 'personal', openingDate: now.add(unlockIn), unlockAt: now.add(unlockIn), displayStatus: status, role: role, senderName: sender);
 
 void main() {
   late FakeTimeline timeline;
@@ -92,7 +96,7 @@ void main() {
     expect(find.text('Your capsules'), findsOneWidget);
     expect(find.text('Grad'), findsOneWidget);
     expect(find.text('Birthday'), findsOneWidget);
-    expect(find.text('Draft'), findsNWidgets(2)); // the Draft badge on each card
+    expect(find.descendant(of: find.byKey(const Key('timeline-grid')), matching: find.text('Draft')), findsNWidgets(2)); // the badge on each card
   });
 
   testWidgets('Custom Label shown: Other with "Graduation" shows "Graduation" and the Opening Date', (tester) async {
@@ -104,18 +108,16 @@ void main() {
   testWidgets('Sort, Category and role choices go to the server', (tester) async {
     await start(tester);
     expect(timeline.queries.last.$1.sort, TimelineSort.soonest);
-    await tester.tap(find.text('Recently created'));
+    await tester.tap(find.text('Recent'));
     await tester.pumpAndSettle();
     expect(timeline.queries.last.$1.sort, TimelineSort.recent);
 
-    await tester.tap(find.byTooltip('Category'));
+    // Category and role sit in the Filters sheet (mobile design).
+    await tester.tap(find.text('Filters'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Other').last);
     await tester.pumpAndSettle();
     expect(timeline.queries.last.$1.category, 'other');
-
-    await tester.tap(find.byTooltip('Role'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Received').last);
     await tester.pumpAndSettle();
     expect(timeline.queries.last.$1.role, CapsuleRole.received);
@@ -134,7 +136,7 @@ void main() {
   testWidgets('Reload keeps list/grid and sort', (tester) async {
     await start(tester);
     await tester.tap(find.byTooltip('List view'));
-    await tester.tap(find.text('Recently created'));
+    await tester.tap(find.text('Recent'));
     await tester.pumpAndSettle();
 
     await start(tester); // a rebuilt app with the same browser storage, like a reload
@@ -153,26 +155,26 @@ void main() {
     testWidgets('Opens in 10 days: Upcoming badge and the Countdown; received Capsules show as received', (tester) async {
       timeline = FakeTimeline([
         sealedItem('Soon', DisplayStatus.upcoming, const Duration(days: 10)),
-        sealedItem('For me from Sam', DisplayStatus.sealed, const Duration(days: 60), role: CapsuleRole.received),
+        sealedItem('For me from Sam', DisplayStatus.sealed, const Duration(days: 60), role: CapsuleRole.received, sender: 'Sam'),
         sealedItem('Opened', DisplayStatus.unlocked, const Duration(days: -3)),
       ]);
       await start(tester);
-      expect(find.text('Upcoming'), findsOneWidget);
+      final cards = find.byKey(const Key('timeline-grid'));
+      expect(find.descendant(of: cards, matching: find.text('Upcoming')), findsOneWidget);
       expect(find.text('Opens in 10d 0h 0m'), findsOneWidget);
       expect(find.text('Opens in 60d 0h 0m'), findsOneWidget);
-      expect(find.textContaining('Received'), findsOneWidget);
-      expect(find.text('Unlocked'), findsOneWidget);
+      expect(find.text('From Sam'), findsOneWidget);
+      expect(find.descendant(of: cards, matching: find.text('Unlocked')), findsOneWidget);
       expect(find.textContaining('Opens in -'), findsNothing); // no countdown once unlocked
     });
 
-    testWidgets('The status filter covers all four statuses', (tester) async {
+    testWidgets('The status filter covers all four statuses, as pills with counts and "N of M"', (tester) async {
       await start(tester);
-      await tester.tap(find.byTooltip('Status'));
-      await tester.pumpAndSettle();
-      for (final label in ['All statuses', 'Draft', 'Sealed', 'Upcoming', 'Unlocked']) {
-        expect(find.widgetWithText(PopupMenuItem<DisplayStatus?>, label), findsOneWidget);
+      for (final (key, n) in [('all', '2'), ('draft', '2'), ('sealed', '0'), ('upcoming', '0'), ('unlocked', '0')]) {
+        expect(find.descendant(of: find.byKey(Key('status-pill-$key')), matching: find.text(n)), findsOneWidget);
       }
-      await tester.tap(find.widgetWithText(PopupMenuItem<DisplayStatus?>, 'Unlocked'));
+      expect(find.text('2 of 2'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('status-pill-unlocked')));
       await tester.pumpAndSettle();
       expect(timeline.queries.last.$1.status, DisplayStatus.unlocked);
     });
