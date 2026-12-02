@@ -116,3 +116,6 @@
 - Phones start on `/loading?from=/` (web still renders public pages at once): the demo's splash (`core/widgets/splash.dart`: Midnight, "TimeCapsule", "Capture today, cherish forever.", glowing hourglass) fades in after 400 ms while the session is checked (C-06, never pads the load), then Home or Landing. `/loading` uses it on web too instead of a spinner. 1 test (seen failing first); suite 162 passed.
 - Native start screens: Android `launch_background` + Android 12 `windowSplashScreenBackground`, iOS `LaunchScreen.storyboard`: Midnight with the hourglass.
 - App icon drawn from the splash hourglass on Midnight: Android legacy + adaptive (`mipmap-anydpi-v26`), iOS single 1024 (no alpha), web icons and favicon (were Flutter's defaults). Checked: Android start screen and iOS splash + home-screen icon.
+
+## Opening Time (ADR-0017, 2 Dec 2026)
+- Editor: "Opening time" field (system time picker, starts at 09:00 when none), date picker starts today, help line and sealed card name the time; timeline cards show "Opens 1 Jul 2031, 09:37". The Capsule page already showed the exact time from `unlockAt`. 3 tests added, 1 changed; suite 165 passed.

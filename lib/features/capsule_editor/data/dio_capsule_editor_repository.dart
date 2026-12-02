@@ -25,6 +25,7 @@ CapsuleDraft draftFromJson(Map<String, dynamic> j) => CapsuleDraft(
         final String d => DateTime.parse(d),
         _ => null,
       },
+      openingTime: j['openingTime'] as String?,
       recipient: switch (j['recipient']) {
         {'isSelf': final bool isSelf, 'name': final String name, 'email': final String email} => Recipient(isSelf: isSelf, name: name, email: email),
         _ => null,
@@ -42,6 +43,7 @@ Map<String, Object?> draftToJson(DraftInput i) {
     'customLabel': i.category == Category.other ? orNull(i.customLabel) : null,
     'message': ?i.message,
     'openingDate': i.openingDate == null ? null : dateOnly(i.openingDate!),
+    'openingTime': i.openingTime,
     if (i.aiAssisted) 'aiAssisted': true,
   };
 }

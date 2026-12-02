@@ -15,6 +15,7 @@ class TimelineItem {
     this.category,
     this.customLabel,
     this.openingDate,
+    this.openingTime,
     this.unlockAt,
     this.coverUrl,
     required this.displayStatus,
@@ -27,6 +28,9 @@ class TimelineItem {
   final String? category;
   final String? customLabel;
   final DateTime? openingDate;
+
+  /// HH:MM; null = midnight (ADR-0017).
+  final String? openingTime;
   final DateTime? unlockAt;
   final String? coverUrl;
   final DisplayStatus displayStatus;

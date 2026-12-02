@@ -91,6 +91,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> with WidgetsBindingObs
   final _uploads = <_Upload>[];
   var _selectedPhoto = 0;
   late DateTime? _openingDate = widget.initial?.openingDate;
+  late String? _openingTime = widget.initial?.openingTime; // HH:MM; null = midnight (ADR-0017)
   late var _sealed = widget.initial?.isSealed ?? false;
   var _aiAssisted = false;
   Object? _error;
@@ -149,6 +150,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> with WidgetsBindingObs
         customLabel: _label.text,
         message: _message.text,
         openingDate: _openingDate,
+        openingTime: _openingTime,
         aiAssisted: _aiAssisted,
       ),
     );
@@ -386,8 +388,8 @@ class _EditorFormState extends ConsumerState<_EditorForm> with WidgetsBindingObs
   Future<void> _pickDate() async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final first = today.add(const Duration(days: 1));
-    // The server checks again against "today" in the Home Time Zone.
+    final first = today; // any future moment (ADR-0017); a time already passed today is refused at sealing
+    // The server checks again against "now" in the Home Time Zone.
     final date = await showDatePicker(
       context: context,
       firstDate: first,
@@ -395,6 +397,12 @@ class _EditorFormState extends ConsumerState<_EditorForm> with WidgetsBindingObs
       initialDate: _openingDate != null && !_openingDate!.isBefore(first) ? _openingDate! : first,
     );
     if (date != null) setState(() => _openingDate = date);
+  }
+
+  Future<void> _pickTime() async {
+    final parts = (_openingTime ?? '09:00').split(':');
+    final time = await showTimePicker(context: context, initialTime: TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1])));
+    if (time != null) setState(() => _openingTime = '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}');
   }
 
   Future<void> _pickCover() async {
@@ -433,7 +441,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> with WidgetsBindingObs
 
   String? _fieldError(String field, String limitText) => switch (_error) {
         ValidationError(code: 'MISSING_FIELDS', :final fields) when fields.contains(field) => 'Required to seal.',
-        ValidationError(code: 'INVALID_OPENING_DATE') when field == 'openingDate' => 'Choose a date from tomorrow up to 10 years ahead.',
+        ValidationError(code: 'INVALID_OPENING_DATE') when field == 'openingDate' => 'Choose a future date and time, up to 10 years ahead.',
         ValidationError(code: 'MISSING_FIELDS' || 'INVALID_OPENING_DATE') => null,
         ValidationError(:final fields) when fields.contains(field) => limitText,
         _ => null,
@@ -442,6 +450,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> with WidgetsBindingObs
   Widget _sealedView(TextTheme text) {
     final draft = ref.watch(draftControllerProvider(widget.id)).value;
     final date = draft?.openingDate ?? _openingDate;
+    final time = draft?.openingTime ?? _openingTime;
     final onNight = text.bodyLarge!.copyWith(color: AppColors.starlight);
     return Container(
       key: const Key('sealed-card'),
@@ -453,7 +462,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> with WidgetsBindingObs
         Semantics(header: true, child: Text(draft?.title ?? _title.text, textAlign: TextAlign.center, style: text.headlineMedium!.copyWith(color: AppColors.surface))),
         if (_error is NotDraftError) Semantics(liveRegion: true, child: Text(messageFor(_error!), style: onNight)),
         Text(
-          date == null ? 'This capsule is sealed.' : 'This capsule is sealed. It opens on ${longDate(date)}.',
+          date == null ? 'This capsule is sealed.' : 'This capsule is sealed. It opens on ${longDate(date)}${time == null ? '' : ' at $time'}.',
           textAlign: TextAlign.center,
           style: onNight,
         ),
@@ -673,8 +682,26 @@ class _EditorFormState extends ConsumerState<_EditorForm> with WidgetsBindingObs
             ),
           ),
           // shortcut: the Home Time Zone name lives in the profile feature, so it is not named here.
-          Text(date == null ? 'It opens at midnight in your Home Time Zone.' : 'Opens ${weekdayDate(date)} at 00:00 in your Home Time Zone.', style: helpTextStyle),
+          Text(date == null ? 'It opens at midnight in your Home Time Zone.' : 'Opens ${weekdayDate(date)} at ${_openingTime ?? '00:00'} in your Home Time Zone.', style: helpTextStyle),
         ]),
+      ),
+      LabeledField(
+        label: 'Opening time',
+        child: Semantics(
+          button: true,
+          label: 'Opening time',
+          value: _openingTime ?? '00:00',
+          excludeSemantics: true,
+          child: InkWell(
+            key: const Key('opening-time'),
+            onTap: _pickTime,
+            borderRadius: const BorderRadius.all(Radius.circular(AppRadius.control)),
+            child: InputDecorator(
+              decoration: const InputDecoration(prefixIcon: AppIcon(AppIcons.clock, size: 20)),
+              child: Text(_openingTime ?? '00:00 (midnight)', style: text.bodyLarge!.copyWith(fontSize: 15)),
+            ),
+          ),
+        ),
       ),
       LabeledField(
         label: 'Recipient',

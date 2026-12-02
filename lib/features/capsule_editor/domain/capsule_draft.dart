@@ -59,6 +59,7 @@ class CapsuleDraft {
     this.recipient,
     this.coverUrl,
     this.openingDate,
+    this.openingTime,
     this.photos = const [],
     this.ownerName,
   });
@@ -77,6 +78,9 @@ class CapsuleDraft {
   /// A calendar date, no time.
   final DateTime? openingDate;
 
+  /// HH:MM on the Opening Date (Home Time Zone); null = midnight (ADR-0017).
+  final String? openingTime;
+
   final List<PhotoItem> photos;
 
   /// For the Invite Message.
@@ -94,6 +98,7 @@ class CapsuleDraft {
         recipient: identical(recipient, _keep) ? this.recipient : recipient as Recipient?,
         coverUrl: identical(coverUrl, _keep) ? this.coverUrl : coverUrl as String?,
         openingDate: openingDate,
+        openingTime: openingTime,
         photos: photos ?? this.photos,
         ownerName: ownerName,
       );
@@ -101,13 +106,16 @@ class CapsuleDraft {
 
 /// What the editor sends: the client-writable fields only.
 class DraftInput {
-  const DraftInput({this.title, this.category, this.customLabel, this.message, this.openingDate, this.aiAssisted = false});
+  const DraftInput({this.title, this.category, this.customLabel, this.message, this.openingDate, this.openingTime, this.aiAssisted = false});
 
   final String? title;
   final Category? category;
   final String? customLabel;
   final String? message;
   final DateTime? openingDate;
+
+  /// HH:MM; null = midnight.
+  final String? openingTime;
 
   /// The Message came from the AI assistant.
   final bool aiAssisted;

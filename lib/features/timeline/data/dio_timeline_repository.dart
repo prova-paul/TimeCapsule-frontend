@@ -11,6 +11,7 @@ TimelineItem timelineItemFromJson(Map<String, dynamic> j) => TimelineItem(
       category: j['category'] as String?,
       customLabel: j['customLabel'] as String?,
       openingDate: _date(j['openingDate']),
+      openingTime: j['openingTime'] as String?,
       unlockAt: _date(j['unlockAt']),
       coverUrl: j['coverUrl'] as String?,
       displayStatus: DisplayStatus.values.byName(j['displayStatus'] as String),

@@ -392,7 +392,7 @@ class _Card extends ConsumerWidget {
     final waiting = item.displayStatus == DisplayStatus.sealed || item.displayStatus == DisplayStatus.upcoming;
     final category = item.category == 'other' && (item.customLabel?.isNotEmpty ?? false) ? item.customLabel! : _categories[item.category];
     final opened = item.displayStatus == DisplayStatus.unlocked;
-    final date = item.openingDate == null ? 'No date yet' : '${opened ? 'Opened' : 'Opens'} ${shortDate(item.openingDate!)}';
+    final date = item.openingDate == null ? 'No date yet' : '${opened ? 'Opened' : 'Opens'} ${shortDate(item.openingDate!)}${item.openingTime == null ? '' : ', ${item.openingTime}'}';
     return CapsuleCard(
       title: (item.title?.isNotEmpty ?? false) ? item.title! : 'Untitled capsule',
       status: BadgeStatus.values.byName(item.displayStatus.name),

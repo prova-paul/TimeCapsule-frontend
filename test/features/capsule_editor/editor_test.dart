@@ -39,7 +39,7 @@ class FakeDrafts implements CapsuleEditorRepository {
       throw e;
     }
     saved.add(input);
-    return stored = CapsuleDraft(id: 'c1', status: 'draft', title: input.title, category: input.category, customLabel: input.customLabel, message: input.message, openingDate: input.openingDate, recipient: stored.recipient, ownerName: stored.ownerName);
+    return stored = CapsuleDraft(id: 'c1', status: 'draft', title: input.title, category: input.category, customLabel: input.customLabel, message: input.message, openingDate: input.openingDate, openingTime: input.openingTime, recipient: stored.recipient, ownerName: stored.ownerName);
   }
 
   @override
@@ -68,7 +68,7 @@ class FakeDrafts implements CapsuleEditorRepository {
   Future<void> seal(String id) async {
     if (sealError != null) throw sealError!;
     sealCalls++;
-    stored = CapsuleDraft(id: id, status: 'sealed', title: stored.title, openingDate: stored.openingDate, recipient: stored.recipient, ownerName: stored.ownerName);
+    stored = CapsuleDraft(id: id, status: 'sealed', title: stored.title, openingDate: stored.openingDate, openingTime: stored.openingTime, recipient: stored.recipient, ownerName: stored.ownerName);
   }
 
   final added = <String>[];
@@ -476,7 +476,7 @@ void main() {
       expect(find.byType(TextField), findsNothing);
     });
 
-    testWidgets('Opening date picker starts tomorrow and is saved with the Draft', (tester) async {
+    testWidgets('Opening date picker starts today (any future moment, ADR-0017) and is saved with the Draft', (tester) async {
       await start(tester, '/capsules/c1/edit');
       await tester.tap(find.byKey(const Key('opening-date')));
       await tester.pumpAndSettle();
@@ -485,7 +485,27 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Save draft'));
       await tester.pumpAndSettle();
       final now = DateTime.now();
-      expect(drafts.saved.last.openingDate, DateTime(now.year, now.month, now.day + 1));
+      expect(drafts.saved.last.openingDate, DateTime(now.year, now.month, now.day));
+    });
+
+    testWidgets('Opening time: picked with the time picker, saved as HH:MM and named in the help line', (tester) async {
+      drafts.stored = CapsuleDraft(id: 'c1', status: 'draft', openingDate: DateTime(2027, 3, 1));
+      await start(tester, '/capsules/c1/edit');
+      expect(find.text('Opens Monday 1 March 2027 at 00:00 in your Home Time Zone.'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('opening-time')));
+      await tester.tap(find.byKey(const Key('opening-time')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Save draft'));
+      await tester.pumpAndSettle();
+      expect(drafts.saved.last.openingTime, '09:00'); // the picker starts at 09:00 when no time is set
+    });
+
+    testWidgets('A saved Opening Time shows in the field and on the sealed card', (tester) async {
+      drafts.stored = CapsuleDraft(id: 'c1', status: 'sealed', title: 'T', openingDate: DateTime(2027, 3, 1), openingTime: '09:37');
+      await start(tester, '/capsules/c1/edit');
+      expect(find.textContaining('It opens on 1 March 2027 at 09:37.'), findsOneWidget);
     });
   });
 

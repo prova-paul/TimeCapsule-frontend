@@ -13,12 +13,13 @@ import 'package:time_capsule/main.dart';
 
 import '../notifications/notifications_test.dart' show FakeNotifications, FakeProfiles, NoDrafts, SignedIn;
 
-TimelineItem draft(int i, {String? title, String? category = 'personal', String? customLabel, DateTime? openingDate}) => TimelineItem(
+TimelineItem draft(int i, {String? title, String? category = 'personal', String? customLabel, DateTime? openingDate, String? openingTime}) => TimelineItem(
       id: 'c$i',
       title: title ?? 'Draft $i',
       category: category,
       customLabel: customLabel,
       openingDate: openingDate,
+      openingTime: openingTime,
       displayStatus: DisplayStatus.draft,
       role: CapsuleRole.created,
     );
@@ -108,6 +109,12 @@ void main() {
     expect(find.text('Opens 20 Jun 2031'), findsOneWidget);
     expect(find.text('Celebration'), findsOneWidget);
     expect(find.text('No date yet'), findsOneWidget);
+  });
+
+  testWidgets('An Opening Time shows after the date on the card (ADR-0017)', (tester) async {
+    timeline = FakeTimeline([draft(3, title: 'Morning', openingDate: DateTime(2031, 7, 1), openingTime: '09:37')]);
+    await start(tester);
+    expect(find.text('Opens 1 Jul 2031, 09:37'), findsOneWidget);
   });
 
   testWidgets('Sort, Category and role choices go to the server', (tester) async {
