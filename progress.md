@@ -111,3 +111,8 @@
 - One Render service (repo-root `Dockerfile`, `render.yaml`): Flutter web built with `API_BASE_URL=/api`, served by the API; Supabase, R2, Gmail SMTP. `config/prod.json` for phones. Android release signing reads `android/key.properties` when present (else debug key).
 - Checked locally with the production image (`docker run`, local Postgres + Mailpit): web log in at `localhost:3000`, reload keeps the session (cookie `/api/auth`); Android phone (`…:3000/api`) and iOS simulator (`localhost:3000/api`) see the same account and the same two capsules. Builds: Docker image ✅, release APK ✅, Play Store AAB ✅ (debug key until the upload key exists), iOS release archive (unsigned, no Apple team yet).
 - Not yet done (needs the owner's accounts): Supabase, R2, Gmail and Render setup and the first deploy (`docs/hosting-setup.md`); store uploads (`docs/mobile-release.md`).
+
+## Phone splash and app icon (2 Dec 2026)
+- Phones start on `/loading?from=/` (web still renders public pages at once): the demo's splash (`core/widgets/splash.dart`: Midnight, "TimeCapsule", "Capture today, cherish forever.", glowing hourglass) fades in after 400 ms while the session is checked (C-06, never pads the load), then Home or Landing. `/loading` uses it on web too instead of a spinner. 1 test (seen failing first); suite 162 passed.
+- Native start screens: Android `launch_background` + Android 12 `windowSplashScreenBackground`, iOS `LaunchScreen.storyboard`: Midnight with the hourglass.
+- App icon drawn from the splash hourglass on Midnight: Android legacy + adaptive (`mipmap-anydpi-v26`), iOS single 1024 (no alpha), web icons and favicon (were Flutter's defaults). Checked: Android start screen and iOS splash + home-screen icon.
