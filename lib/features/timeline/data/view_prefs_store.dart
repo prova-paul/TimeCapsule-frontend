@@ -1,7 +1,10 @@
 import '../domain/timeline_repository.dart';
-import 'view_prefs_stub.dart' if (dart.library.js_interop) 'view_prefs_web.dart' as impl;
+import 'view_prefs_native.dart' if (dart.library.js_interop) 'view_prefs_web.dart' as impl;
 
-/// Reads and writes two small keys in browser storage.
+/// Native apps load saved prefs once before `runApp`; `localStorage` needs nothing.
+Future<void> initViewPrefs() => impl.init();
+
+/// Reads and writes two small keys in browser storage (phone: shared preferences).
 class BrowserViewPrefsStore implements ViewPrefsStore {
   @override
   ViewPrefs read() {

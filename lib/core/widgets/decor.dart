@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'app_icon.dart';
 
 /// Decorative only (C-25): hidden from assistive technology, never behind text.
 
@@ -18,11 +19,50 @@ class BrandLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
         header: header,
-        child: Row(mainAxisSize: MainAxisSize.min, spacing: AppSpacing.sm, children: [
-          ExcludeSemantics(child: Icon(Icons.hourglass_bottom_rounded, color: onDark ? AppColors.petal : AppColors.primary)),
-          Text('TimeCapsule', style: Theme.of(context).textTheme.titleLarge!.copyWith(color: onDark ? AppColors.surface : AppColors.heading)),
+        child: Row(mainAxisSize: MainAxisSize.min, spacing: 10, children: [
+          HourglassMark(color: onDark ? AppArt.petalDeep : AppColors.primary),
+          Text('TimeCapsule',
+              style: Theme.of(context).textTheme.titleLarge!.copyWith(fontSize: 20, height: 1, color: onDark ? AppColors.surface : AppColors.heading)),
         ]),
       );
+}
+
+/// The demo's hourglass mark: frame and sand in one colour (viewBox 40 × 50).
+class HourglassMark extends StatelessWidget {
+  const HourglassMark({super.key, this.color = AppColors.primary, this.height = 28});
+
+  final Color color;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) =>
+      ExcludeSemantics(child: CustomPaint(size: Size(height * .8, height), painter: _MarkPainter(color)));
+}
+
+class _MarkPainter extends CustomPainter {
+  _MarkPainter(this.color);
+
+  final Color color;
+  static final _caps = parseSvgPath('M6 3h28M6 47h28');
+  static final _frame = parseSvgPath('M9 5c0 12 9 14 9 20S9 33 9 45h22c0-12-9-14-9-20s9-8 9-20z');
+  static final _sand = parseSvgPath('M12.5 9h15c-1 6-5.5 9-7.5 12-2-3-6.5-6-7.5-12z')
+    ..addPath(parseSvgPath('M11 43c1-6 6-8 9-9 3 1 8 3 9 9z'), Offset.zero);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 40);
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawPath(_caps, stroke..strokeWidth = 3.5);
+    canvas.drawPath(_frame, stroke..strokeWidth = 2.6);
+    canvas.drawPath(_sand, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_MarkPainter old) => old.color != color;
 }
 
 /// A spray of cosmos flowers for page corners.
@@ -123,15 +163,29 @@ class Polaroid extends StatelessWidget {
   Widget build(BuildContext context) => ExcludeSemantics(
         child: Transform.rotate(
           angle: angle,
+          // The demo's `.polaroid`: 10 px frame, 56 px chin, caption tilted −3° at the bottom right.
           child: DecoratedBox(
             decoration: const BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.all(Radius.circular(6)), boxShadow: AppShadows.raised),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, AppSpacing.lg),
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, spacing: AppSpacing.md, children: [
-                AspectRatio(aspectRatio: 1, child: ClipRRect(borderRadius: const BorderRadius.all(Radius.circular(2)), child: child)),
-                if (caption case final caption?) Text(caption, textAlign: TextAlign.right, style: scriptTextStyle.copyWith(color: AppColors.heading)),
-              ]),
-            ),
+            child: Stack(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 10, 10, 56),
+                child: AspectRatio(aspectRatio: 1 / 1.02, child: ClipRRect(borderRadius: const BorderRadius.all(Radius.circular(2)), child: child)),
+              ),
+              if (caption case final caption?)
+                Positioned(
+                  right: 14,
+                  bottom: 10,
+                  left: 0,
+                  child: Transform.rotate(
+                    angle: -3 * pi / 180,
+                    child: Text.rich(
+                      TextSpan(text: caption, children: [heartSpan(15)]),
+                      textAlign: TextAlign.right,
+                      style: scriptTextStyle.copyWith(fontSize: 16, height: 20 / 16, color: AppColors.heading),
+                    ),
+                  ),
+                ),
+            ]),
           ),
         ),
       );
@@ -148,7 +202,7 @@ class GlowingHourglass extends StatefulWidget {
 }
 
 class _GlowingHourglassState extends State<GlowingHourglass> with SingleTickerProviderStateMixin {
-  late final _glow = AnimationController(vsync: this, duration: const Duration(milliseconds: 2500), value: 1);
+  late final _glow = AnimationController(vsync: this, duration: const Duration(seconds: 5), value: 1);
 
   @override
   void didChangeDependencies() {
@@ -180,54 +234,53 @@ class _GlowingHourglassState extends State<GlowingHourglass> with SingleTickerPr
       );
 }
 
+/// The demo's `TC.bigGlass` (viewBox 200 × 260), painted in its own units.
 class _HourglassPainter extends CustomPainter {
   _HourglassPainter(this.glow);
 
   final double glow;
 
+  static final _frame = parseSvgPath('M52 36 C52 92 96 106 96 130 C96 154 52 168 52 224 H148 C148 168 104 154 104 130 C104 106 148 92 148 36 Z');
+  static final _sandTop = parseSvgPath('M60 50 H140 C138 86 108 100 100 122 C92 100 62 86 60 50 Z');
+  static final _sandBottom = parseSvgPath('M58 220 C64 182 92 170 100 164 C108 170 136 182 142 220 Z');
+  static final _petals = parseSvgPath('M86 206 c3-5 9-5 10 0 c-1 5-7 5-10 0z M108 210 c3-5 9-5 10 0 c-1 5-7 5-10 0z M96 198 c3-5 9-5 10 0 c-1 5-7 5-10 0z');
+
   @override
   void paint(Canvas canvas, Size s) {
-    final w = s.width, h = s.height, cx = w / 2;
-    canvas.drawCircle(Offset(cx, h * .55), w * .55,
-        Paint()..shader = RadialGradient(colors: [AppArt.glow.withValues(alpha: AppArt.glow.a * glow), AppArt.glow.withValues(alpha: 0)]).createShader(Rect.fromCircle(center: Offset(cx, h * .55), radius: w * .55)));
-    final glass = Path()
-      ..moveTo(w * .26, h * .12)
-      ..cubicTo(w * .26, h * .38, w * .47, h * .42, w * .47, h * .5)
-      ..cubicTo(w * .47, h * .58, w * .26, h * .62, w * .26, h * .88)
-      ..lineTo(w * .74, h * .88)
-      ..cubicTo(w * .74, h * .62, w * .53, h * .58, w * .53, h * .5)
-      ..cubicTo(w * .53, h * .42, w * .74, h * .38, w * .74, h * .12)
-      ..close();
-    canvas.drawPath(glass, Paint()..color = AppArt.glass);
-    final sand = Paint()..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [AppArt.sandLight, AppColors.primary]).createShader(Offset.zero & s);
-    canvas.drawPath(
-        Path()
-          ..moveTo(w * .31, h * .2)
-          ..lineTo(w * .69, h * .2)
-          ..cubicTo(w * .68, h * .36, w * .54, h * .42, w * .5, h * .47)
-          ..cubicTo(w * .46, h * .42, w * .32, h * .36, w * .31, h * .2)
-          ..close(),
-        sand);
-    canvas.drawPath(
-        Path()
-          ..moveTo(w * .29, h * .86)
-          ..cubicTo(w * .32, h * .72, w * .46, h * .68, w * .5, h * .65)
-          ..cubicTo(w * .54, h * .68, w * .68, h * .72, w * .71, h * .86)
-          ..close(),
-        sand);
-    canvas.drawLine(Offset(cx, h * .47), Offset(cx, h * .66), Paint()
-      ..color = AppArt.sandLight
-      ..strokeWidth = w * .012);
-    canvas.drawPath(glass, Paint()
-      ..color = AppColors.secondary.withValues(alpha: .8)
+    canvas.scale(s.width / 200);
+    // Breathe: opacity .7–1 and scale .94–1.04 as the glow runs .6–1.
+    final t = (glow - .6) / .4;
+    const c = Offset(100, 140);
+    final r = 110 * (.94 + .1 * t);
+    canvas.drawCircle(c, r,
+        Paint()..shader = RadialGradient(colors: [AppArt.glow.withValues(alpha: .55 * (.7 + .3 * t)), AppArt.glow.withValues(alpha: 0)]).createShader(Rect.fromCircle(center: c, radius: r)));
+    // One 120-unit dash of the orbit ellipse (dasharray 120 300), front right.
+    canvas.drawArc(Rect.fromCenter(center: const Offset(100, 150), width: 184, height: 48), 0, 1.78, false, Paint()
+      ..color = AppArt.petal.withValues(alpha: .55)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = w * .012);
+      ..strokeWidth = 1.5);
+    final glass = Paint()
+      ..shader = LinearGradient(colors: [
+        AppColors.surface.withValues(alpha: .22),
+        AppColors.surface.withValues(alpha: .05),
+        AppColors.surface.withValues(alpha: .18),
+      ], stops: const [0, .5, 1]).createShader(const Rect.fromLTRB(52, 36, 148, 224));
+    canvas.drawPath(_frame, glass);
+    canvas.drawPath(_frame, Paint()
+      ..color = AppColors.rose100.withValues(alpha: .8)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2);
+    Paint sand(Rect r) => Paint()..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [AppArt.sandLight, AppColors.rose500]).createShader(r);
+    canvas.drawPath(_sandTop, sand(_sandTop.getBounds()));
+    canvas.drawPath(_sandBottom, sand(_sandBottom.getBounds()));
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(98.8, 122, 2.4, 62), const Radius.circular(1.2)), Paint()..color = AppArt.sandLight);
+    canvas.drawPath(_petals, Paint()..color = AppArt.petal);
     final wood = Paint()..color = AppArt.wood;
-    for (final y in [h * .05, h * .88]) {
-      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * .18, y, w * .64, h * .07), Radius.circular(w * .03)), wood);
+    for (final y in [22.0, 222.0]) {
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(38, y, 124, 16), const Radius.circular(6)), wood);
     }
-    for (final x in [w * .2, w * .77]) {
-      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, h * .1, w * .03, h * .8), Radius.circular(w * .015)), wood);
+    for (final x in [44.0, 151.0]) {
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, 38, 5, 184), const Radius.circular(2.5)), wood);
     }
   }
 

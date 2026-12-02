@@ -8,6 +8,7 @@ import 'package:time_capsule/core/errors/app_error.dart';
 import 'package:time_capsule/core/files/image_picker.dart';
 import 'package:time_capsule/core/routing/app_router.dart';
 import 'package:time_capsule/core/time/browser_time_zone.dart';
+import 'package:time_capsule/core/widgets/app_icon.dart';
 import 'package:time_capsule/features/profile/domain/profile_repository.dart';
 import 'package:time_capsule/features/profile/providers.dart';
 import 'package:time_capsule/main.dart';
@@ -65,6 +66,10 @@ class SignedIn implements SessionApi {
   Future<void> logout() async {}
 }
 
+/// A field by its accessible name (the visible label sits above it).
+Finder field(String label) =>
+    find.descendant(of: find.byWidgetPredicate((w) => w is Semantics && w.properties.label == label), matching: find.byType(TextField));
+
 void main() {
   late FakeProfiles profiles;
   PickedImage? picked;
@@ -90,14 +95,14 @@ void main() {
 
   testWidgets('Email is not editable', (tester) async {
     await start(tester);
-    expect(find.text('rina@example.com'), findsOneWidget);
+    expect(find.text('rina@example.com'), findsNWidgets(2)); // under the avatar and in the card
     expect(find.widgetWithText(TextField, 'rina@example.com'), findsNothing);
   });
 
   testWidgets('Turn Reminders off and rename, then save', (tester) async {
     await start(tester);
-    await tester.enterText(find.widgetWithText(TextField, 'Full name'), 'Rina D.');
-    await tester.tap(find.widgetWithText(SwitchListTile, 'Reminders'));
+    await tester.enterText(field('Full name'), 'Rina D.');
+    await tester.tap(find.text('Reminders'));
     await tester.tap(find.widgetWithText(FilledButton, 'Save changes'));
     await tester.pumpAndSettle();
     expect(profiles.updated, {'fullName': 'Rina D.', 'remindersEnabled': false, 'homeTimeZone': 'Asia/Dhaka'});
@@ -107,6 +112,8 @@ void main() {
     await start(tester);
     await tester.tap(find.text('Asia/Dhaka'));
     await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is AppIcon && w.icon == AppIcons.check), findsOneWidget); // the current zone
     await tester.enterText(find.widgetWithText(TextField, 'Search time zones'), 'lond');
     await tester.pumpAndSettle();
     expect(find.text('Europe/Lisbon'), findsNothing);
@@ -119,23 +126,23 @@ void main() {
 
   testWidgets('Password change: same and weak passwords show the approved texts', (tester) async {
     await start(tester);
-    await tester.tap(find.widgetWithText(ListTile, 'Change password'));
+    await tester.tap(find.text('Change password'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget); // C-18: a dialog, not an inline form
-    await tester.enterText(find.widgetWithText(TextField, 'Current password'), 'secret123');
-    await tester.enterText(find.widgetWithText(TextField, 'New password'), 'abcdefgh');
+    await tester.enterText(field('Current password'), 'secret123');
+    await tester.enterText(field('New password'), 'abcdefgh');
     await tester.tap(find.widgetWithText(FilledButton, 'Change password'));
     await tester.pumpAndSettle();
     expect(find.text('Use at least 8 characters, with a letter and a number.'), findsOneWidget);
 
     profiles.passwordError = const ValidationError('SAME_PASSWORD', ['password']);
-    await tester.enterText(find.widgetWithText(TextField, 'New password'), 'secret123');
+    await tester.enterText(field('New password'), 'secret123');
     await tester.tap(find.widgetWithText(FilledButton, 'Change password'));
     await tester.pumpAndSettle();
     expect(find.text('Choose a password different from your current one.'), findsOneWidget);
 
     profiles.passwordError = null;
-    await tester.enterText(find.widgetWithText(TextField, 'New password'), 'newpass456');
+    await tester.enterText(field('New password'), 'newpass456');
     await tester.tap(find.widgetWithText(FilledButton, 'Change password'));
     await tester.pumpAndSettle();
     expect(profiles.passwordChange, ['secret123', 'newpass456']);
@@ -182,8 +189,8 @@ void main() {
     for (final label in ['Reminders', 'Home time zone', 'Change password']) {
       expect(find.descendant(of: card, matching: find.text(label)), findsOneWidget);
     }
-    for (final icon in [Icons.notifications_none_rounded, Icons.public_rounded, Icons.lock_outline_rounded]) {
-      expect(find.descendant(of: card, matching: find.byIcon(icon)), findsOneWidget);
+    for (final icon in [AppIcons.bell, AppIcons.globe, AppIcons.lock]) {
+      expect(find.descendant(of: card, matching: find.byWidgetPredicate((w) => w is AppIcon && w.icon == icon)), findsOneWidget);
     }
   });
 }

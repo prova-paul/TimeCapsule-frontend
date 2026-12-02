@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/errors/app_error.dart';
+import '../../../core/widgets/app_icon.dart';
 import '../providers.dart';
 import 'auth_controllers.dart';
 import 'auth_layout.dart';
@@ -34,21 +35,23 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(forgotControllerProvider);
     return AuthLayout(
-      title: 'Forgot password', icon: Icons.lock_reset_rounded,
+      title: 'Forgot password',
+      art: AuthArt.lock,
+      subtitle: _sent ? null : "Enter your email address and we'll send you a reset link.",
+      alt: AuthAlt(link: 'Back to Log in', onPressed: () => context.go('/login')),
       children: [
         if (_sent)
-          const Text('If an account exists for that email, we sent a link to reset your password. It works for 1 hour.')
+          const AuthNote('If an account exists for that email, we sent a link to reset your password. It works for 1 hour.')
         else ...[
           TextField(
             controller: _email,
-            decoration: const InputDecoration(labelText: 'Email'),
+            decoration: authInput(context, 'Email address', AppIcons.mail),
             keyboardType: TextInputType.emailAddress,
             autofillHints: const [AutofillHints.email],
           ),
           if (state.error case final error?) ErrorText(messageFor(error)),
-          FilledButton(onPressed: state.isLoading ? null : _submit, child: const Text('Send reset link')),
+          AuthButton('Send reset link', onPressed: state.isLoading ? null : _submit),
         ],
-        TextButton(onPressed: () => context.go('/login'), child: const Text('Back to Log in')),
       ],
     );
   }

@@ -101,8 +101,13 @@ void main() {
 
   testWidgets('Custom Label shown: Other with "Graduation" shows "Graduation" and the Opening Date', (tester) async {
     await start(tester);
-    expect(find.text('Graduation · Opens Jun 20, 2031'), findsOneWidget);
-    expect(find.text('Celebration · No opening date yet'), findsOneWidget);
+    // Phone grid cards hide the category (as the demo does); list rows show it.
+    await tester.tap(find.byTooltip('List view'));
+    await tester.pumpAndSettle();
+    expect(find.text('Graduation'), findsOneWidget);
+    expect(find.text('Opens 20 Jun 2031'), findsOneWidget);
+    expect(find.text('Celebration'), findsOneWidget);
+    expect(find.text('No date yet'), findsOneWidget);
   });
 
   testWidgets('Sort, Category and role choices go to the server', (tester) async {
@@ -174,6 +179,8 @@ void main() {
         expect(find.descendant(of: find.byKey(Key('status-pill-$key')), matching: find.text(n)), findsOneWidget);
       }
       expect(find.text('2 of 2'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('status-pill-unlocked'))); // the last pill starts off-screen, as in the demo
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('status-pill-unlocked')));
       await tester.pumpAndSettle();
       expect(timeline.queries.last.$1.status, DisplayStatus.unlocked);
@@ -183,7 +190,7 @@ void main() {
   group('Timeline restyle (#33)', () {
     testWidgets('The hero banner\'s Create a capsule opens the editor', (tester) async {
       await start(tester);
-      expect(find.text('Your memories deserve a place in time.'), findsOneWidget);
+      expect(find.text('Your memories deserve a place\nin time.'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'Create a capsule'));
       await tester.pumpAndSettle();
       expect(find.byType(TextField), findsWidgets); // the New capsule editor

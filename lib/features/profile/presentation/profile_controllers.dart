@@ -22,11 +22,7 @@ class ProfileController extends AsyncNotifier<Profile> {
   /// Returns the error, or null when saved.
   Future<Object?> save({String? fullName, bool? remindersEnabled, String? homeTimeZone}) async {
     try {
-      state = AsyncData(await ref.read(profileRepositoryProvider).update(
-            fullName: fullName,
-            remindersEnabled: remindersEnabled,
-            homeTimeZone: homeTimeZone,
-          ));
+      state = AsyncData(await ref.read(profileRepositoryProvider).update(fullName: fullName, remindersEnabled: remindersEnabled, homeTimeZone: homeTimeZone));
       return null;
     } catch (e) {
       return e;

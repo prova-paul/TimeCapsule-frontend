@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/errors/app_error.dart';
+import '../../../core/widgets/app_icon.dart';
 import '../domain/password_policy.dart';
 import 'auth_controllers.dart';
 import '../../../core/widgets/password_field.dart';
@@ -42,22 +43,23 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     return AuthLayout(
       title: 'Create your account',
       subtitle: 'Start your journey of memories',
+      alt: AuthAlt(lead: 'Already have an account?', link: 'Log in', onPressed: () => context.go('/login')),
       children: [
         Form(
           key: _form,
           child: Column(
-            spacing: 16,
+            spacing: 14,
             children: [
               TextFormField(
                 controller: _name,
-                decoration: const InputDecoration(labelText: 'Full name'),
+                decoration: authInput(context, 'Full name', AppIcons.user),
                 maxLength: 80,
                 autofillHints: const [AutofillHints.name],
                 validator: (v) => (v ?? '').trim().isEmpty ? 'Enter your name.' : null,
               ),
               TextFormField(
                 controller: _email,
-                decoration: const InputDecoration(labelText: 'Email'),
+                decoration: authInput(context, 'Email address', AppIcons.mail),
                 keyboardType: TextInputType.emailAddress,
                 autofillHints: const [AutofillHints.email],
                 validator: (v) => RegExp(r'^\S+@\S+\.\S+$').hasMatch((v ?? '').trim()) ? null : 'Enter a valid email.',
@@ -72,8 +74,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
           ),
         ),
         if (error != null) ErrorText(messageFor(error)),
-        FilledButton(onPressed: state.isLoading ? null : _submit, child: const Text('Sign up')),
-        TextButton(onPressed: () => context.go('/login'), child: const Text('I already have an account')),
+        AuthButton('Sign up', onPressed: state.isLoading ? null : _submit),
       ],
     );
   }

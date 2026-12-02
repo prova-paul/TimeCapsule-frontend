@@ -52,3 +52,6 @@ app.*.map.json
 /e2e/test-results/
 /e2e/playwright-report/
 /e2e/.wrangler/
+
+# Per-developer LAN address for phones (copy config/device.example.json)
+config/device.json

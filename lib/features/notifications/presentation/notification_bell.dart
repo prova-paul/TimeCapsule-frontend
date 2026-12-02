@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/app_icon.dart';
 import 'notifications_controllers.dart';
 
 class NotificationBell extends ConsumerWidget {
@@ -14,9 +16,33 @@ class NotificationBell extends ConsumerWidget {
       label: 'Notifications, $count unread',
       button: true,
       excludeSemantics: true,
-      child: IconButton(
-        onPressed: () => context.go('/notifications'),
-        icon: Badge(label: Text('$count'), isLabelVisible: count > 0, child: const Icon(Icons.notifications_rounded)),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: () => context.go('/notifications'),
+        child: SizedBox.square(
+          dimension: 44,
+          child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+            const AppIcon(AppIcons.bell, size: 22, color: AppColors.heading),
+            // The demo's `.dot-badge`, ringed in the page colour.
+            if (count > 0)
+              Positioned(
+                top: 4,
+                right: 4,
+                child: Container(
+                  constraints: const BoxConstraints(minWidth: 18),
+                  height: 18,
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.all(Radius.circular(9)),
+                    boxShadow: [BoxShadow(color: AppColors.background, spreadRadius: 2)],
+                  ),
+                  child: Text('$count', style: const TextStyle(fontFamily: AppFonts.sans, fontSize: 11, height: 1, fontWeight: FontWeight.w600, color: AppColors.surface)),
+                ),
+              ),
+          ]),
+        ),
       ),
     );
   }

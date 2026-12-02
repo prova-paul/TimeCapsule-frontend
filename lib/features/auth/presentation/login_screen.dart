@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/errors/app_error.dart';
+import '../../../core/widgets/app_icon.dart';
 import 'auth_controllers.dart';
 import '../../../core/widgets/password_field.dart';
 import 'auth_layout.dart';
@@ -32,18 +33,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return AuthLayout(
       title: 'Welcome back',
       subtitle: 'Log in to continue your journey',
+      alt: AuthAlt(lead: "Don't have an account?", link: 'Create an account', onPressed: () => context.go('/sign-up')),
       children: [
         TextField(
           controller: _email,
-          decoration: const InputDecoration(labelText: 'Email'),
+          decoration: authInput(context, 'Email address', AppIcons.mail),
           keyboardType: TextInputType.emailAddress,
           autofillHints: const [AutofillHints.email],
         ),
         PasswordField(controller: _password, label: 'Password', autofillHints: const [AutofillHints.password], onSubmitted: (_) => _submit()),
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: TextButton(
+            style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6)),
+            onPressed: () => context.go('/forgot-password'),
+            child: const Text('Forgot password?'),
+          ),
+        ),
         if (error != null) ErrorText(messageFor(error)),
-        FilledButton(onPressed: state.isLoading ? null : _submit, child: const Text('Log in')),
-        TextButton(onPressed: () => context.go('/forgot-password'), child: const Text('Forgot password?')),
-        TextButton(onPressed: () => context.go('/sign-up'), child: const Text('Create an account')),
+        AuthButton('Log in', onPressed: state.isLoading ? null : _submit),
       ],
     );
   }

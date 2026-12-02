@@ -42,13 +42,14 @@ void main() {
   testWidgets('CapsuleCard', (t) => shoot(
         t,
         board(const [
-          SizedBox(width: 320, child: CapsuleCard(title: 'Letter to future me', status: BadgeStatus.draft, metadata: 'Personal')),
+          SizedBox(width: 320, child: CapsuleCard(title: 'Letter to future me', status: BadgeStatus.draft, category: 'Personal', date: 'No date yet')),
           SizedBox(
             width: 320,
             child: CapsuleCard(
               title: 'For Mum',
               status: BadgeStatus.upcoming,
-              metadata: 'Celebration · Opens 1 Jan 2030',
+              category: 'Celebration',
+        date: 'Opens 1 Jan 2030',
               countdown: Countdown(remaining: Duration(days: 12, hours: 3)),
             ),
           ),

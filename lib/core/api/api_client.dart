@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'session.dart';
+import 'token_store.dart';
 
 /// The only value the build receives (`--dart-define=API_BASE_URL`).
 const apiBaseUrl = String.fromEnvironment('API_BASE_URL');
@@ -12,9 +13,11 @@ Dio buildApiDio(
   required String? Function() token,
   required Future<String?> Function() refresh,
   required void Function() onExpired,
+  TokenStore? store,
 }) {
   // withCredentials: the browser sends the HttpOnly refresh cookie cross-origin.
   final dio = Dio(BaseOptions(baseUrl: baseUrl, extra: {'withCredentials': true}));
+  useNativeAuth(dio, store);
   dio.interceptors.add(InterceptorsWrapper(
     onRequest: (options, handler) {
       final t = token();
@@ -40,5 +43,5 @@ Dio buildApiDio(
 
 final dioProvider = Provider<Dio>((ref) {
   final session = ref.read(sessionProvider.notifier);
-  return buildApiDio(apiBaseUrl, token: () => ref.read(sessionProvider).value, refresh: session.refresh, onExpired: session.expire);
+  return buildApiDio(apiBaseUrl, token: () => ref.read(sessionProvider).value, refresh: session.refresh, onExpired: session.expire, store: ref.read(tokenStoreProvider));
 });

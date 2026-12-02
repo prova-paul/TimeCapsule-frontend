@@ -32,6 +32,8 @@
 | #36 R7 Notifications and Profile restyle | Built | 1 added (notification cards with type icon and unread dot, no avatars), 1 updated (password change now opens a dialog, errors stay in it, success closes it and shows "Password changed." on the page) | Notifications as cards (C-22, no tabs C-12); Profile: centred avatar with Change photo and name, password row opening a dialog with eye-toggle fields (C-18) |
 | #37 R8 Splash and app-wide motion | Built; splash checked by hand | 2 added: content rises in once when motion is allowed, and not at all under reduced motion | `web/index.html` splash (inline style, appears only after 400 ms, hidden under reduced motion, glowing hourglass) removed by `web/splash.js` on `flutter-first-frame` (scripts stay 'self'-only, CSP unchanged); `Reveal` widget (rise 12 px + fade, 50 ms stagger capped at 8, no timers) on the landing hero and Timeline banner/cards. The iris into the logo from the prototype is left out: the Flutter logo position is not known to the HTML page |
 | Match the mobile demo (`04-mobile-app.html`) | Built; checked by hand at 375×812 | 9 added/changed: bottom nav never fills the phone screen and its + paints (bugs found in the browser walkthrough); Home label, active dot, top-bar initial avatar; profile gradient avatar with camera badge and one card of icon rows; Locked facts card and back button; Unlocked kicker, ruled letter, polaroid row, Explore your memories scrolls to the photos; Draft chip and the empty cover box as the upload button; Midnight sealed card with View capsule; status pills with counts, "N of M", Filters sheet, From <sender>; landing "or Log in"; Load more as an outlined button | Uses the new `counts` and `senderName` from `GET /timeline`. Not done: back arrows on the tab pages (Profile, Notifications) since the bottom nav covers them; goldens for the new pieces
+| Match the mobile demo, pass 2 (`04-mobile-app.html`, every screen) | Built; checked by hand at 375×812 beside the demo | 9 added (icon path parser incl. Q/T, en-GB dates, labels above fields stay accessible names, tapping a photo edits its caption, auth logo goes home, auth pages don't overflow at 375×812); many finders updated for the new structure | Demo's own 1.8 px outline icons via `core/widgets/app_icon.dart` (no Material icons left); rose-gradient primary buttons, white/rose200 secondary; inputs with labels above and placeholders (border kept at #9C7C8B for 3:1, by decision); badges on covers; demo dates ("7 Mar 2027"); back-arrow `PageHeader` on inner pages, logo bar only on Home, tab bar only on the three tabs; sun-hat banner art (`core/widgets/art.dart`); demo dialogs; full-bleed auth pages. Wide windows show the same mobile design in a centred 440 px column (`core/widgets/phone_column.dart`, by decision); the side rail is removed; toasts sit above the floating bars. Pass 3 (measured against the demo at 390×844): the demo's fonts never loaded (broken relative path), so `docs/design/demos/assets/fonts.css` now embeds the app's Lora/Inter; pills, segments, chips (38 px), banner button (40 px), card rows (content height), counter line, header back button (44 px), notification and profile line heights matched; standard visual density on desktop browsers; Seal works on a never-saved capsule (saves, seals, opens the Capsule page). Not matched: the Home Time Zone name in the editor's date help, shimmer/sway motion, Material switch size. Goldens need re-rendering on Linux CI |
+| Match the mobile demo, pass 4 (`04-mobile-app.html`) | Built; avatar and Message label checked at 390×844 beside the demo; hearts not seen in the browser (no locked/unlocked data locally, logged-out pages hang in debug off localhost) | 0 added; 2 finders in editor_test use textContaining (preview text now ends with the heart) | ♡ is back as a drawn outline icon (`AppIcons.heart`, `heartSpan`), so no fallback font is fetched: landing polaroid caption, Locked "keep dreaming" line, end of the Unlocked letter, AI preview. Avatar uses the demo's light rose300 → rose600 gradient (`AppGradients.avatar`; the initial is decorative). The Message label beside Write with AI is plain 16 px body text as in the demo. Kept by decision: darker input border (#9C7C8B). Goldens need re-rendering on Linux CI |
 
 ## Pending
 - Reduced motion: every animation reads `MediaQuery.disableAnimationsOf` (glow, dawn transition); keep doing so for new motion.
@@ -40,3 +42,72 @@
 
 ## Deferred until hosting returns (ADR-0013; not blockers for the localhost MVP)
 - Staging needs a Cloudflare Pages project, the app domain, and GitHub `staging` environment: secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`; variables `CLOUDFLARE_PAGES_PROJECT`, `STAGING_URL`, `API_BASE_URL`, `API_ORIGIN`, `R2_ORIGIN` (human steps).
+
+## Native Android and iOS migration (PRD v1.2, ADR-0013, ADR-0015)
+
+**Current phase:** 4 of 4 done. Migration complete for the localhost MVP.
+
+| Phase | Status |
+|---|---|
+| 1 Foundation and docs | Done |
+| 2 Native auth and platform seams | Done; checked on a phone (logout only by tests, see known issues) |
+| 3 Mobile UI/UX on native | Done; checked on a phone |
+| 4 Tests, builds, release readiness | Done (cold-load timing open, see below) |
+
+**Phase 1 — done**
+- Docs: PRD v1.2 (overview, §1.1, §6.3, NFR-04); Technical PRD and implementation spec "Scope change: native" notes; ADR-0013 Android/iOS rows and rules; new ADR-0015; ADR-0007 amendment line; README; `frontend/CLAUDE.md` platforms + run commands; `backend/.env.example` `API_URL` note for devices. Future hosting (Cloudflare Pages, Render, Supabase, R2) kept as deferred.
+- `android/`, `ios/` generated (`flutter create --platforms android,ios --org app.timecapsule`); its sample `README.md` and `test/widget_test.dart` removed; `pubspec.lock` restored (no dependency changes); `analysis_options.yaml` now excludes `android/**`, `ios/**`.
+- Android: `INTERNET` in the main manifest (release needs it), `usesCleartextTraffic` in the debug manifest only, label "TimeCapsule". iOS: ATS `NSAllowsLocalNetworking`, `NSLocalNetworkUsageDescription`, display name "TimeCapsule".
+- `config/web.json`, `android-emulator.json`, `ios-simulator.json`, `device.example.json`; `config/device.json` git-ignored.
+- Checked: web-only code is only in the three `*_web.dart` files behind `dart.library.js_interop` imports; `usePathUrlStrategy()` compiles into the Android build (no-op off web). Backend `listen(PORT)` has no host, so it binds all interfaces: reached at the Mac's LAN IP.
+
+**Tests and builds (Phase 1)**
+- `flutter analyze`: no issues. `flutter test`: 144 passed. `flutter build web --release`: OK. `flutter build apk --debug`: OK; runs on a physical Android phone.
+- iOS: **blocked** — only Command Line Tools installed; needs full Xcode and CocoaPods.
+
+**Phase 2 — built (TDD)**
+- Backend: `X-Client: native` → login, refresh and password change return `refreshToken` in the body and set no cookie; refresh and logout read it from the body (`RefreshTokenDto`). Web cookie flow unchanged. `openapi.json` regenerated.
+- Frontend: `core/api/token_store.dart` (+ `_web` returns null, `_native` uses `flutter_secure_storage`); `useNativeAuth` adds the header and saves every body refresh token; `SessionApi` sends the stored token, forgets it on 401, keeps it when offline, skips the call when none is stored; logout clears it. Single-refresh and rotation unchanged.
+- Native seams (default import is now the native file, web unchanged): `image_picker_native.dart` (system photo picker, type from the file bytes; iOS plugin re-encodes HEIC to JPEG), `browser_time_zone_native.dart` (`flutter_timezone`, read once in `main`), `view_prefs_native.dart` (`SharedPreferencesWithCache`, loaded once in `main`). iOS `NSPhotoLibraryUsageDescription` added.
+- Packages added (approved list only): `flutter_secure_storage`, `image_picker`, `flutter_timezone`, `shared_preferences`; no existing version changed.
+- Tests: backend 6 added (native login/refresh/rotation/logout/password, web never gets a body token), 166 passed; frontend 10 added (native session 6, image type 2, device zone 2), 154 passed; `flutter analyze` clean. Each new test was seen failing first.
+- Phone check (realme RMX3085, local API at the LAN IP): log in ✅; force-stop and reopen keeps the session ✅ (DB shows the old refresh token retired, a new one active); device zone Asia/Dhaka read, no wrong prompt ✅; list view + Recent kept after restart ✅; capsule created with a cover and a photo from the system picker, stored as JPEG, cover shown in the timeline through the signed URL ✅.
+- Old `*_stub.dart` files deleted after that check; `flutter analyze` clean, web release build OK.
+- `.claude/launch.json` has `backend-lan`: starts the API with `API_URL` at the current LAN IP (the Wi-Fi IP changes; `.env` is not edited).
+
+**Phase 3 — built (TDD), checked on the phone**
+- Bottom room: `bottomNavRoom()` in `core/widgets/phone_column.dart` = max(120, nav height incl. system bar + 16) on Home, Notifications, Profile (web keeps 120); the editor adds the system bar to its 120. Profile now reaches Change password and Log out on the phone.
+- Android back: the shell's `PopScope` sends back to Home on every signed-in page but Home; Home closes the app. Web untouched (`kIsWeb`, in core only).
+- Resume: `AppLifecycleListener` in the shell refreshes the unread count and the notification list when the app comes back (native only; web unchanged).
+- Keyboard: the editor's floating Save/Seal bar hides while the keyboard is open (the Scaffold hides the inset from its body, so the editor watches the view metrics).
+- Category chips: the label colour never resolved (`WidgetStateTextStyle` in the chip theme), so phones painted it white on pale pink. Now a `WidgetStateColor`: plum until chosen, white when chosen — as in the demo. Applies to web too (it was the same bug there).
+- Tests: 5 added (Profile and empty Home clear the nav with a 48 px system bar and 1.3× text; resume refetches the unread count; Android back goes Home; chips readable; editor bar steps aside for the keyboard). Each seen failing first. Full suite 160 passed; `flutter analyze` clean; web release build OK.
+- Phone (realme RMX3085): Profile scrolls to Log out ✅; back from Profile goes Home ✅; editor: chips readable, keyboard leaves the Message field visible ✅; Log out revokes the phone's refresh token (DB) and a restart opens the landing page ✅.
+- Note: `lib/core/routing/app_shell.dart` was run through `dart format` by mistake; the whole file is re-wrapped (layout only, no logic change). The repo is not `dart format`-ed elsewhere.
+
+**Phase 4 — tests, builds, release readiness**
+- Backend: typecheck OK; 166 passed, 1 skipped; `openapi.json` regenerated and stable.
+- Flutter: `analyze` clean; 161 passed (1 added: a failing secure store never fails sign-in).
+- Playwright (web, release build, local Pages emulator, 4 widths): 22 of 24 passed on the first run. **Cold load < 3 s failed** at 1280/1920 px, then at all widths on reruns (3.1–4.3 s) while the iOS simulator, Xcode and Gradle were loading the Mac (load 7–14). Not proven to be a regression; the four plugins add their web registrants to the bundle (main.dart.js 3.24 MB). Re-run on an idle machine or CI before release.
+- Android: debug APK runs on the phone (all Phase 2/3 checks); release APK builds (57.3 MB, debug-key signed; release is HTTPS-only so it needs the hosted API).
+- iOS: Xcode 16.4 installed; builds with Swift Package Manager (no CocoaPods). Simulator (iPhone 16 Pro, iOS 18.6): landing, log in, cover upload from the system photo picker (stored as JPEG), timeline with covers, kill and reopen keeps the session (Keychain token refreshed) ✅. An unsigned (`--no-codesign`) build cannot use the Keychain, so sign-in failed there; fixed by making storage failures non-fatal and building signed (ad hoc) for the simulator.
+- Docs: README, `frontend/CLAUDE.md` commands (iOS without CocoaPods, signed simulator build, release APK), ADR-0015 storage-failure note, this file.
+
+**Deferred / limitations (documented in ADR-0013, TPRD and spec notes)**: deep links (App Links / Universal Links) and push need hosting; store releases and release signing; release builds need the hosted HTTPS API; iOS not tried on a physical iPhone; CI has no Android/iOS build jobs yet.
+
+**Pending**: CI jobs for Android/iOS builds; cold-load re-run.
+
+**Known issues / blockers**
+- "Seal capsule" wraps onto two lines in the editor bar on a 411 dp phone (cosmetic).
+- Goldens are Linux-only; the chip colour fix may need them re-rendered on CI.
+- Cold-load budget (NFR-03) failed on this loaded Mac; re-run on an idle machine or CI.
+- Resume refresh is covered by a test; not seen on the phone (needs a new notification while the app is in the background).
+- Wi-Fi IP changes between sessions: rebuild the APK with a fresh `config/device.json` and start the API with the `backend-lan` launch config.
+- Android HEIC kept as HEIC by some galleries is refused before upload (wrong type); iOS converts it.
+- Android launch checked on a physical phone (realme RMX3085, USB, `config/device.json`): debug APK installs, starts in 7.8 s, renders the Sign-up screen in the mobile design with no Dart or Android errors, and the phone reaches the API over Wi-Fi at the Mac's LAN IP. The x86 API 37 emulator on this Intel Mac crashed before its first frame, so use a phone (or a lighter image) for Android checks.
+- Backend health returns 503 locally only because the scheduled jobs are stale (no job runner during the check); the API itself answers on `localhost` and on the LAN IP.
+
+## Hosting (ADR-0016, 2 Dec 2026)
+- One Render service (repo-root `Dockerfile`, `render.yaml`): Flutter web built with `API_BASE_URL=/api`, served by the API; Supabase, R2, Gmail SMTP. `config/prod.json` for phones. Android release signing reads `android/key.properties` when present (else debug key).
+- Checked locally with the production image (`docker run`, local Postgres + Mailpit): web log in at `localhost:3000`, reload keeps the session (cookie `/api/auth`); Android phone (`…:3000/api`) and iOS simulator (`localhost:3000/api`) see the same account and the same two capsules. Builds: Docker image ✅, release APK ✅, Play Store AAB ✅ (debug key until the upload key exists), iOS release archive (unsigned, no Apple team yet).
+- Not yet done (needs the owner's accounts): Supabase, R2, Gmail and Render setup and the first deploy (`docs/hosting-setup.md`); store uploads (`docs/mobile-release.md`).

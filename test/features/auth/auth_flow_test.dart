@@ -84,8 +84,8 @@ void main() {
   late FakeAuth auth;
   late FakeSessionApi session;
 
-  Future<void> start(WidgetTester tester, {String location = '/'}) async {
-    tester.view.physicalSize = const Size(1280, 1600);
+  Future<void> start(WidgetTester tester, {String location = '/', Size size = const Size(1280, 1600)}) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ProviderScope(
@@ -112,7 +112,7 @@ void main() {
   testWidgets('Weak password: inline error and sign-up does not proceed', (tester) async {
     await start(tester, location: '/sign-up');
     await fill(tester, 'Full name', 'Rina Das');
-    await fill(tester, 'Email', 'rina@example.com');
+    await fill(tester, 'Email address', 'rina@example.com');
     await fill(tester, 'Password', 'abcdefgh');
     await tester.tap(find.widgetWithText(FilledButton, 'Sign up'));
     await tester.pumpAndSettle();
@@ -124,7 +124,7 @@ void main() {
   testWidgets('Sign up sends the browser zone and shows "check your email"', (tester) async {
     await start(tester, location: '/sign-up');
     await fill(tester, 'Full name', 'Rina Das');
-    await fill(tester, 'Email', 'rina@example.com');
+    await fill(tester, 'Email address', 'rina@example.com');
     await fill(tester, 'Password', 'secret123');
     await tester.tap(find.widgetWithText(FilledButton, 'Sign up'));
     await tester.pumpAndSettle();
@@ -147,7 +147,7 @@ void main() {
     testWidgets('Login error shows: $text', (tester) async {
       auth.loginError = error;
       await start(tester, location: '/login');
-      await fill(tester, 'Email', 'rina@example.com');
+      await fill(tester, 'Email address', 'rina@example.com');
       await fill(tester, 'Password', 'secret123');
       await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
       await tester.pumpAndSettle();
@@ -157,14 +157,14 @@ void main() {
 
   testWidgets('Login lands on the Timeline; Log out from Profile Settings ends the session', (tester) async {
     await start(tester, location: '/login');
-    await fill(tester, 'Email', 'rina@example.com');
+    await fill(tester, 'Email address', 'rina@example.com');
     await fill(tester, 'Password', 'secret123');
     await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
     await tester.pumpAndSettle();
     expect(find.text('Your capsules'), findsOneWidget); // the Timeline is the signed-in home (#14)
     await tester.tap(find.byTooltip('Profile settings'));
     await tester.pumpAndSettle();
-    expect(find.text('rina@example.com'), findsOneWidget);
+    expect(find.text('rina@example.com'), findsWidgets); // Profile shows it in the header and the account card
 
     await tester.tap(find.widgetWithText(TextButton, 'Log out'));
     await tester.pumpAndSettle();
@@ -187,7 +187,7 @@ void main() {
     await start(tester, location: '/login');
     await tester.tap(find.widgetWithText(TextButton, 'Forgot password?'));
     await tester.pumpAndSettle();
-    await fill(tester, 'Email', 'rina@example.com');
+    await fill(tester, 'Email address', 'rina@example.com');
     await tester.tap(find.widgetWithText(FilledButton, 'Send reset link'));
     await tester.pumpAndSettle();
     expect(auth.forgotEmail, 'rina@example.com');
@@ -218,18 +218,32 @@ void main() {
   group('Landing and auth restyle (#32)', () {
     testWidgets('Landing: the headline, then Create your account opens Sign up', (tester) async {
       await start(tester);
-      expect(find.text('Your memories deserve a place in time.'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, 'Create your account'));
+      expect(find.text('Your memories deserve a place\nin time.'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Create your account').first);
       await tester.pumpAndSettle();
       expect(find.widgetWithText(FilledButton, 'Sign up'), findsOneWidget);
     });
 
-    testWidgets('Landing: Log in in the header opens Log in', (tester) async {
+    testWidgets('Landing: Get started in the header opens Sign up', (tester) async {
       await start(tester);
-      await tester.tap(find.widgetWithText(TextButton, 'Log in'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Get started'));
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(FilledButton, 'Log in'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Sign up'), findsOneWidget);
     });
+
+    testWidgets('The logo on an auth page goes back to the landing page', (tester) async {
+      await start(tester, location: '/login');
+      await tester.tap(find.bySemanticsLabel('TimeCapsule home'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(FilledButton, 'Get started'), findsOneWidget);
+    });
+
+    for (final location in ['/', '/sign-up', '/check-email', '/login', '/forgot-password', '/reset-password?token=t1']) {
+      testWidgets('$location lays out on a 375 px phone', (tester) async {
+        await start(tester, location: location, size: const Size(375, 812));
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets('Landing: "or Log in" under the call to action opens Log in', (tester) async {
       await start(tester);

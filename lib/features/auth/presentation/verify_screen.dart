@@ -35,7 +35,7 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
             ),
           _ => const Text('Your email is verified. You can log in now.'),
         },
-        FilledButton(onPressed: () => context.go('/login'), child: const Text('Go to Log in')),
+        AuthButton('Go to Log in', onPressed: () => context.go('/login')),
       ],
     );
   }

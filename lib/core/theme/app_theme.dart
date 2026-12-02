@@ -15,7 +15,13 @@ abstract final class AppColors {
   static const primaryStrong = Color(0xFFC2336A); // links, focus ring, rose text
   static const textSecondary = Color(0xFF7A5F72);
   static const borderInput = Color(0xFF9C7C8B);
-  static const divider = Color(0xFFF1DCE4);
+  static const divider = Color(0xFFF1DCE4); // plum100: card hairlines, chip and segmented outlines
+  static const rose100 = Color(0xFFFADCE6); // chip hover
+  static const rose200 = Color(0xFFF6C4D5); // secondary button border
+  static const rose300 = Color(0xFFF09AB7); // dashed upload border, avatar gradient start
+  static const rose500 = Color(0xFFE0527F); // input focus
+  static const plum400 = Color(0xFFB99AAA); // decorative chevrons (not for text)
+  static const bannerFade = Color(0xFFFDEBF1); // the Timeline banner's text side
 
   // Midnight sections (C-03): splash, side rail, Locked hero. Not a dark theme.
   static const midnight = Color(0xFF25234A);
@@ -40,7 +46,10 @@ abstract final class AppColors {
 /// Colours for decorative illustrations only (flowers, polaroid scenes); never for text.
 abstract final class AppArt {
   /// The unlocked letter's warm paper.
-  static const paper = Color(0xFFFFFBF6);
+  static const paper = Color(0xFFFFFDF9);
+  static const paperRule = Color(0xFFF8E6EC); // the letter's ruled lines
+  static const blushDisc = Color(0xFFFCE3EB); // soft disc behind auth illustrations
+  static const petalSoft = Color(0xFFF7B6C8);
   static const petal = Color(0xFFF3A9C0);
   static const petalLight = Color(0xFFFBD3DF);
   static const petalDeep = Color(0xFFE8749C);
@@ -60,6 +69,23 @@ abstract final class AppArt {
   static const glow = Color(0x66F7A8C4);
   static const dawnMid = Color(0xFF6E4A6E);
   static const dawnEnd = Color(0xFFF6C9D6);
+
+  // The demo's cosmos flowers and the Timeline banner's sun-hat scene (art.js "hat").
+  static const petalPink = Color(0xFFF7C4D3);
+  static const petalRose = Color(0xFFEE9DB8);
+  static const petalHot = Color(0xFFE77E9E);
+  static const pollenDeep = Color(0xFFE0A24A);
+  static const hatSkyTop = Color(0xFFF6C2D2);
+  static const hatSkyMid = Color(0xFFFAD7CF);
+  static const hatSkyLow = Color(0xFFFCE6DA);
+  static const hatSun = Color(0xFFFFF5E3);
+  static const hatField = Color(0xFFEBA9BF);
+  static const hatDress = Color(0xFFE8A9B8);
+  static const hairTop = Color(0xFF4A2C33);
+  static const hairLow = Color(0xFF6B3F45);
+  static const hatBrim = Color(0xFFC8A07E);
+  static const hatCrown = Color(0xFFB88D6C);
+  static const hatBand = Color(0xFF8C5A4A);
 }
 
 abstract final class AppSpacing {
@@ -99,12 +125,30 @@ abstract final class AppShadows {
     BoxShadow(color: Color(0x14A82A5B), offset: Offset(0, 4), blurRadius: 10),
     BoxShadow(color: Color(0x1FA82A5B), offset: Offset(0, 18), blurRadius: 40),
   ];
+
+  /// Primary buttons at rest, and selected chips.
+  static const button = [BoxShadow(color: Color(0x38CC3A6C), offset: Offset(0, 4), blurRadius: 12)];
+  static const chip = [BoxShadow(color: Color(0x40CC3A6C), offset: Offset(0, 4), blurRadius: 10)];
+
+  /// The bottom nav's + and other glowing rose circles.
+  static const glow = [BoxShadow(color: Color(0x52CC3A6C), offset: Offset(0, 8), blurRadius: 22)];
+
+  /// The floating bottom nav and editor action bar.
+  static const floating = [BoxShadow(color: Color(0x2EA82A5B), offset: Offset(0, 10), blurRadius: 30)];
+
+  /// A status badge sitting on a cover image.
+  static const badge = [BoxShadow(color: Color(0x2E25234A), offset: Offset(0, 2), blurRadius: 8)];
+
+  /// The large Profile avatar.
+  static const avatar = [BoxShadow(color: Color(0x33A82A5B), offset: Offset(0, 8), blurRadius: 24)];
 }
 
 abstract final class AppGradients {
   /// Primary buttons, selected chips, active nav (C-02); white stays ≥ 4.5 : 1 across it.
   static const rose = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.primary, AppColors.primaryHover]);
   static const blush = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFF6F8), Color(0xFFFCE3EB), Color(0xFFF9D5E1)]);
+  /// The demo's `.avatar`: rose300 → rose600, behind a decorative initial.
+  static const avatar = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.rose300, Color(0xFFCC3A6C)]);
   static const night = RadialGradient(center: Alignment(0, .24), radius: 1.1, colors: [Color(0xFF4A3A72), Color(0xFF2C2852), Color(0xFF1E1C3E)]);
 }
 
@@ -155,6 +199,8 @@ const List<ContrastPairing> contrastPairings = [
   (name: 'text on accent (Unlocked badge)', foreground: AppColors.text, background: AppColors.accent, minRatio: 4.5),
   (name: 'heading on background', foreground: AppColors.heading, background: AppColors.background, minRatio: 4.5),
   (name: 'textSecondary on secondary', foreground: AppColors.textSecondary, background: AppColors.secondary, minRatio: 4.5),
+  (name: 'heading on accent (Unlocked badge)', foreground: AppColors.heading, background: AppColors.accent, minRatio: 4.5),
+  (name: 'primaryStrong on secondary (Write with AI, upload tile)', foreground: AppColors.primaryStrong, background: AppColors.secondary, minRatio: 4.5),
 ];
 
 TextStyle _style(String family, double size, double height, FontWeight weight, [Color color = AppColors.text]) =>
@@ -165,6 +211,12 @@ final scriptTextStyle = _style(AppFonts.serif, 18, 26, FontWeight.w400).copyWith
 
 /// The reading style for an Unlocked Message.
 final messageTextStyle = _style(AppFonts.serif, 18, 30, FontWeight.w400);
+
+/// A field's label above it (the demo's `.field > label`): 600 13/18 wine.
+final fieldLabelStyle = _style(AppFonts.sans, 13, 18, FontWeight.w600, AppColors.heading);
+
+/// Small help text under a field or beside a heading: 400 13/18 plum600.
+final helpTextStyle = _style(AppFonts.sans, 13, 18, FontWeight.w400, AppColors.textSecondary);
 
 final _textTheme = TextTheme(
   displaySmall: _style(AppFonts.serif, 36, 44, FontWeight.w500, AppColors.heading),
@@ -186,7 +238,11 @@ final _focusSide = WidgetStateProperty.resolveWith<BorderSide?>(
   (s) => s.contains(WidgetState.focused) ? const BorderSide(color: AppColors.primaryStrong, width: AppSizes.focusRing) : null,
 );
 
+// Clears the primary button's gradient painter so a style's own fill shows (styles merge over the theme).
+Widget _plainBackground(BuildContext context, Set<WidgetState> states, Widget? child) => child!;
+
 ButtonStyle _filled(Color fill, Color hover, Color label) => ButtonStyle(
+      backgroundBuilder: _plainBackground,
       minimumSize: const WidgetStatePropertyAll(_minTarget),
       padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: AppSpacing.xl)),
       shape: const WidgetStatePropertyAll(_pill),
@@ -202,8 +258,52 @@ ButtonStyle _filled(Color fill, Color hover, Color label) => ButtonStyle(
       foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) ? AppColors.disabled : label),
     );
 
+/// The demo's `.btn-primary`: rose gradient pill with a soft rose shadow; disabled at half opacity.
+final _primary = _filled(AppColors.primary, AppColors.primaryHover, AppColors.onPrimary).copyWith(
+  backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
+  foregroundColor: const WidgetStatePropertyAll(AppColors.onPrimary),
+  backgroundBuilder: (context, states, child) => Opacity(
+    opacity: states.contains(WidgetState.disabled) ? .5 : 1,
+    child: DecoratedBox(
+      decoration: ShapeDecoration(
+        shape: _pill,
+        gradient: AppGradients.rose,
+        shadows: states.contains(WidgetState.hovered) ? AppShadows.glow : AppShadows.button,
+      ),
+      child: child,
+    ),
+  ),
+);
+
 abstract final class AppButtonStyles {
-  static final secondary = _filled(AppColors.secondary, AppColors.divider, AppColors.text);
+  /// The demo's `.btn-secondary`: white, rose200 border, rose700 label.
+  static final secondary = _filled(AppColors.surface, AppColors.secondary, AppColors.primaryStrong).copyWith(
+    side: WidgetStateProperty.resolveWith((s) => BorderSide(
+          color: s.contains(WidgetState.focused) ? AppColors.primaryStrong : AppColors.rose200,
+          width: s.contains(WidgetState.focused) ? AppSizes.focusRing : 1,
+        )),
+  );
+
+  /// The demo's `.btn-lg`: 52 px tall, 15 px label.
+  static final large = ButtonStyle(
+    minimumSize: const WidgetStatePropertyAll(Size(AppSizes.target, 52)),
+    padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 28)),
+    textStyle: WidgetStatePropertyAll(_textTheme.labelLarge!.copyWith(fontSize: 15)),
+  );
+
+  /// The demo's `.btn-sm`: 40 px tall, 13 px label.
+  static final small = ButtonStyle(
+    minimumSize: const WidgetStatePropertyAll(Size(40, 40)),
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap, // 40 px like the demo (above the 24 px WCAG 2.2 minimum)
+    padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: AppSpacing.lg)),
+    textStyle: WidgetStatePropertyAll(_textTheme.labelLarge!.copyWith(fontSize: 13)),
+  );
+
+  /// The demo's `.ai-btn`: rose50 fill, rose700 label.
+  static final soft = _filled(AppColors.secondary, AppColors.rose100, AppColors.primaryStrong);
+
+  /// Text button in the error colour (Delete draft).
+  static final dangerText = ButtonStyle(foregroundColor: const WidgetStatePropertyAll(AppColors.error));
 
   /// Used only in delete confirmations.
   static final destructive = _filled(AppColors.error, AppColors.onErrorContainer, AppColors.surface);
@@ -247,8 +347,11 @@ ThemeData buildAppTheme() {
     focusColor: AppColors.primaryStrong,
     dividerColor: AppColors.divider,
     materialTapTargetSize: MaterialTapTargetSize.padded,
+    // Phone sizing at every width (desktop browsers default to compact, which shrinks chips and controls).
+    visualDensity: VisualDensity.standard,
     iconTheme: const IconThemeData(color: AppColors.text, size: AppSizes.icon),
-    filledButtonTheme: FilledButtonThemeData(style: _filled(AppColors.primary, AppColors.primaryHover, AppColors.onPrimary)),
+    filledButtonTheme: FilledButtonThemeData(style: _primary),
+    outlinedButtonTheme: OutlinedButtonThemeData(style: AppButtonStyles.secondary),
     textButtonTheme: TextButtonThemeData(
       style: ButtonStyle(
         minimumSize: const WidgetStatePropertyAll(_minTarget),
@@ -265,14 +368,20 @@ ThemeData buildAppTheme() {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: AppColors.surface,
-      constraints: const BoxConstraints(minHeight: AppSizes.target),
+      hoverColor: Colors.transparent, // the demo's inputs stay white on hover; only the border tints
+      constraints: const BoxConstraints(minHeight: 50),
+      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 13),
       labelStyle: _textTheme.labelMedium,
-      hintStyle: _textTheme.bodyLarge!.copyWith(color: AppColors.textSecondary),
+      floatingLabelBehavior: FloatingLabelBehavior.never,
+      prefixIconColor: AppColors.textSecondary,
+      suffixIconColor: AppColors.textSecondary,
+      prefixIconConstraints: const BoxConstraints(minWidth: 46, minHeight: 20),
+      hintStyle: _style(AppFonts.sans, 15, 22, FontWeight.w400, AppColors.textSecondary),
       errorStyle: _textTheme.labelMedium!.copyWith(color: AppColors.error),
       border: _border(AppColors.borderInput, 1),
       enabledBorder: _border(AppColors.borderInput, 1),
       disabledBorder: _border(AppColors.divider, 1),
-      focusedBorder: _border(AppColors.primaryStrong, 2),
+      focusedBorder: _border(AppColors.rose500, 2),
       errorBorder: _border(AppColors.error, 2),
       focusedErrorBorder: _border(AppColors.error, 2),
     ),
@@ -284,28 +393,55 @@ ThemeData buildAppTheme() {
       contentTextStyle: _textTheme.bodyLarge,
       barrierColor: AppColors.scrim,
     ),
+    // The demo's `.chip`: rose50 pill, 13 px medium plum; selected = Rosewood + white.
     chipTheme: ChipThemeData(
       shape: _pill,
       side: BorderSide.none,
+      showCheckmark: false,
       backgroundColor: AppColors.secondary,
       selectedColor: AppColors.primary,
-      labelStyle: _textTheme.labelLarge!.copyWith(color: AppColors.text),
-      secondaryLabelStyle: _textTheme.labelLarge!.copyWith(color: AppColors.surface),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 11), // 38 px like the demo's chip
+      labelPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+      // A state colour, not a WidgetStateTextStyle: Chip resolves only the colour, so the label would get none.
+      labelStyle: _style(AppFonts.sans, 13, 20, FontWeight.w500, WidgetStateColor.resolveWith((s) => s.contains(WidgetState.selected) ? AppColors.surface : AppColors.text)),
+      secondaryLabelStyle: _style(AppFonts.sans, 13, 20, FontWeight.w500, AppColors.surface),
       checkmarkColor: AppColors.surface,
+      iconTheme: const IconThemeData(size: 16, color: AppColors.text),
     ),
+    // The demo's `.seg`: white pill with a plum100 hairline; selected = rose50 + rose700.
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(
         shape: const WidgetStatePropertyAll(_pill),
+        minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
+        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 14)),
         side: const WidgetStatePropertyAll(BorderSide(color: AppColors.divider)),
+        textStyle: WidgetStatePropertyAll(_style(AppFonts.sans, 13, 13, FontWeight.w500)),
         backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? AppColors.secondary : AppColors.surface),
         foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? AppColors.primaryStrong : AppColors.textSecondary),
       ),
+    ),
+    radioTheme: RadioThemeData(
+      fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? AppColors.primary : AppColors.borderInput),
+    ),
+    switchTheme: SwitchThemeData(
+      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? AppColors.primary : AppColors.divider),
+      thumbColor: const WidgetStatePropertyAll(AppColors.surface),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      dragHandleColor: AppColors.divider,
+      dragHandleSize: Size(40, 4),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.dialog))),
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: AppColors.text,
       contentTextStyle: _textTheme.bodyMedium!.copyWith(color: AppColors.surface),
       shape: _pill,
       behavior: SnackBarBehavior.floating,
+      // Above the floating bottom nav and the editor's action bar, as the demo's toast (bottom: 104 px).
+      insetPadding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, 104),
     ),
   );
 }

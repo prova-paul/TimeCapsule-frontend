@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../errors/app_error.dart';
-import 'image_picker_stub.dart' if (dart.library.js_interop) 'image_picker_web.dart' as impl;
+import 'image_picker_native.dart' if (dart.library.js_interop) 'image_picker_web.dart' as impl;
 
 class PickedImage {
   const PickedImage({required this.name, required this.bytes, required this.mimeType});
@@ -23,7 +23,7 @@ FileRejectedError? imageRejection(PickedImage image) => !_allowed.contains(image
         ? const FileRejectedError(FileRejectReason.tooLarge)
         : null;
 
-/// Opens the browser's file chooser; null when cancelled.
+/// Opens the browser's file chooser or the phone's photo picker; null when cancelled.
 final imagePickerProvider = Provider<Future<PickedImage?> Function()>((ref) => impl.pickImage);
 
 /// Several files at once; empty when cancelled.

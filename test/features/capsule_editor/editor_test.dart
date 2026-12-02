@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:time_capsule/core/theme/app_theme.dart';
 import 'package:time_capsule/core/api/session.dart';
 import 'dart:async';
 import 'dart:typed_data';
@@ -8,6 +9,7 @@ import 'dart:typed_data';
 import 'package:time_capsule/core/errors/app_error.dart';
 import 'package:time_capsule/core/files/image_picker.dart';
 import 'package:time_capsule/core/routing/app_router.dart';
+import 'package:time_capsule/core/widgets/page_header.dart';
 import 'package:time_capsule/features/capsule_editor/domain/capsule_draft.dart';
 import 'package:time_capsule/features/ai_assistant/domain/ai_repository.dart';
 import 'package:time_capsule/features/ai_assistant/providers.dart';
@@ -183,7 +185,34 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder field(String label) => find.widgetWithText(TextField, label);
+  testWidgets('Category chips are readable: plum text until chosen, white on rose when chosen', (tester) async {
+    await start(tester, '/capsules/new');
+    // The chip hands its label style down through DefaultTextStyle.
+    Color? colorOf(String label) =>
+        DefaultTextStyle.of(tester.element(find.descendant(of: find.widgetWithText(ChoiceChip, label), matching: find.text(label)))).style.color;
+    expect(colorOf('Personal'), AppColors.text);
+    await tester.tap(find.text('Personal'));
+    await tester.pumpAndSettle();
+    expect(colorOf('Personal'), AppColors.surface);
+  });
+
+  testWidgets('On a phone the Save / Seal bar steps aside while the keyboard is open, so it never covers the field', (tester) async {
+    await start(tester, '/capsules/new');
+    tester.view.physicalSize = const Size(412, 915);
+    await tester.pumpAndSettle();
+    expect(find.text('Save draft'), findsOneWidget);
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+    await tester.pumpAndSettle();
+    expect(find.text('Save draft'), findsNothing);
+
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    expect(find.text('Save draft'), findsOneWidget);
+  });
+
+  /// The field under its label above (LabeledField).
+  Finder field(String label) => find.descendant(of: find.widgetWithText(LabeledField, label), matching: find.byType(TextField));
 
   setUp(() {
     drafts = FakeDrafts();
@@ -249,7 +278,7 @@ void main() {
     expect(find.text('For future me'), findsOneWidget);
     await tester.tap(find.widgetWithText(TextButton, 'Delete draft'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Cancel'));
     await tester.pumpAndSettle();
     expect(drafts.deleted, isEmpty);
     await tester.tap(find.widgetWithText(TextButton, 'Delete draft'));
@@ -317,6 +346,9 @@ void main() {
       expect(tester.getSemantics(find.text('Someone else')), isSemantics(isChecked: true));
       await tester.tap(find.text('Myself'));
       await save(tester);
+      // On the phone layout the radios can sit under the floating action bar; bring them to mid-screen first.
+      await Scrollable.ensureVisible(tester.element(find.text('Not yet')), alignment: .5);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Not yet'));
       await save(tester);
       expect(drafts.recipientCalls, ['self', 'clear']);
@@ -349,7 +381,7 @@ void main() {
       final img = tester.widget<Image>(find.byType(Image));
       expect((img.image as NetworkImage).url, 'https://r2.test/covers/c1/cover.png');
       expect(img.fit, BoxFit.cover);
-      expect(find.widgetWithText(TextButton, 'Replace cover'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Change cover'), findsOneWidget);
     });
 
     for (final (name, file, text) in [
@@ -385,7 +417,7 @@ void main() {
       await start(tester, '/capsules/c1/edit');
       await tapSeal(tester);
       expect(find.textContaining("TimeCapsule won't contact sam@example.com. Make sure they know."), findsOneWidget);
-      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Cancel'));
       await tester.pumpAndSettle();
       expect(drafts.sealCalls, 0);
     });
@@ -446,7 +478,7 @@ void main() {
 
     testWidgets('Opening date picker starts tomorrow and is saved with the Draft', (tester) async {
       await start(tester, '/capsules/c1/edit');
-      await tester.tap(find.widgetWithText(TextButton, 'Choose opening date'));
+      await tester.tap(find.byKey(const Key('opening-date')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
@@ -462,8 +494,8 @@ void main() {
 
     Future<void> addPhotos(WidgetTester tester, List<PickedImage> files) async {
       pickedMany = files;
-      await tester.ensureVisible(find.widgetWithText(TextButton, 'Add photos'));
-      await tester.tap(find.widgetWithText(TextButton, 'Add photos'));
+      await tester.ensureVisible(find.text('Add photos'));
+      await tester.tap(find.text('Add photos'));
       await tester.pumpAndSettle();
     }
 
@@ -501,7 +533,7 @@ void main() {
       drafts.gate = Completer();
       await start(tester, '/capsules/c1/edit');
       pickedMany = [for (var i = 0; i < 5; i++) img('$i.jpg', 'image/jpeg')];
-      await tester.tap(find.widgetWithText(TextButton, 'Add photos'));
+      await tester.tap(find.text('Add photos'));
       await tester.pump();
       expect(drafts.maxInFlight, 3);
       drafts.gate!.complete();
@@ -518,6 +550,16 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Save draft'));
       await tester.pumpAndSettle();
       expect(drafts.photoTexts, ['p1|Beach|Summer']);
+    });
+
+    testWidgets('Tapping a photo in the grid edits that photo\'s caption', (tester) async {
+      drafts.stored = drafts.stored.copyWith(photos: const [PhotoItem(id: 'p1', url: 'u1', caption: 'Beach'), PhotoItem(id: 'p2', url: 'u2', caption: 'Hill')]);
+      await start(tester, '/capsules/c1/edit');
+      expect(tester.widget<TextField>(field('Caption')).controller!.text, 'Beach');
+      await tester.tap(find.bySemanticsLabel('Photo 2: Hill'));
+      await tester.pump();
+      expect(tester.widget<TextField>(field('Caption')).controller!.text, 'Hill');
+      expect(tester.getSemantics(find.bySemanticsLabel('Photo 2: Hill')), isSemantics(isSelected: true, isButton: true));
     });
   });
 
@@ -539,11 +581,11 @@ void main() {
       await tester.tap(find.widgetWithText(ChoiceChip, 'Friendly'));
       await tester.enterText(field('Recipient (optional)'), 'Sam');
       await generate(tester);
-      expect(find.text('Suggestion 1'), findsOneWidget);
+      expect(find.textContaining('Suggestion 1'), findsOneWidget);
       expect(find.text('19 left today'), findsOneWidget);
-      await tester.tap(find.widgetWithText(TextButton, 'Regenerate'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Regenerate'));
       await tester.pumpAndSettle();
-      expect(find.text('Suggestion 2'), findsOneWidget);
+      expect(find.textContaining('Suggestion 2'), findsOneWidget);
       expect(ai.calls.first.description, 'Proud of you');
       expect(ai.calls.first.tone, Tone.friendly);
       expect(ai.calls.first.recipient, 'Sam');
@@ -596,15 +638,15 @@ void main() {
       expect(find.byWidgetPredicate((w) => w is RadioListTile), findsNWidgets(3));
       await tester.tap(find.text('Someone else'));
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(TextField, 'Recipient email'), findsOneWidget);
+      expect(field('Recipient email'), findsOneWidget);
     });
 
-    testWidgets('Wide screens put the cover on the left and the words on the right', (tester) async {
-      await start(tester, '/capsules/c1/edit');
-      final cover = tester.getRect(find.byKey(const Key('editor-cover')));
-      final title = tester.getRect(find.widgetWithText(TextField, 'Title'));
-      expect(title.left, greaterThan(cover.right));
-      expect(title.top, lessThan(cover.bottom));
+    testWidgets('Labels sit above the fields and stay their accessible names', (tester) async {
+      await start(tester, '/capsules/new');
+      expect(find.text('Give your capsule a title'), findsOneWidget); // placeholder, not a floating label
+      expect(find.bySemanticsLabel(RegExp(r'^Title')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'^Message')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'^Opening date')), findsOneWidget);
     });
   });
 }

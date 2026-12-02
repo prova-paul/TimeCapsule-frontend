@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:time_capsule/core/api/session.dart';
 import 'package:time_capsule/core/errors/app_error.dart';
 import 'package:time_capsule/core/files/image_picker.dart';
@@ -101,14 +102,14 @@ void main() {
   testWidgets('The bell shows the unread count when the app opens', (tester) async {
     await start(tester, '/settings');
     expect(find.bySemanticsLabel('Notifications, 2 unread'), findsOneWidget);
-    expect(find.text('2'), findsNWidgets(2)); // on the bell and in the side rail
+    expect(find.text('2'), findsOneWidget); // on the bottom nav (the logo bar with the bell is Home only)
   });
 
   testWidgets('List item: type, title and Opening Date only, newest first as served', (tester) async {
     await start(tester, '/notifications');
     expect(find.text('Capsule sealed for you'), findsOneWidget);
     expect(find.text('Capsule 0'), findsOneWidget);
-    expect(find.text('Tuesday, January 1, 2030'), findsOneWidget);
+    expect(find.text('1 January 2030'), findsOneWidget);
     await tester.tap(find.widgetWithText(OutlinedButton, 'Load more'));
     await tester.pumpAndSettle();
     expect(find.text('Old one'), findsOneWidget);
@@ -119,8 +120,11 @@ void main() {
     await tester.tap(find.text('Capsule 0'));
     await tester.pumpAndSettle();
     expect(notes.marked, ['n0']);
-    expect(find.bySemanticsLabel('Notifications, 1 unread'), findsOneWidget);
     expect(find.text('Capsule not found'), findsOneWidget);
+    // Capsule pages have no nav; the count shows again back on Home.
+    GoRouter.of(tester.element(find.text('Capsule not found'))).go('/timeline');
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Notifications, 1 unread'), findsWidgets);
   });
 
   testWidgets('Restyle (#36): a card per Notification with a type icon and an unread dot, no avatars', (tester) async {

@@ -41,14 +41,14 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     final state = ref.watch(resetControllerProvider);
     final error = state.error;
     if (_done) {
-      return AuthLayout(title: 'Reset password', icon: Icons.verified_user_rounded, children: [
-        const Text('Your password is changed. Log in with your new password.'),
-        FilledButton(onPressed: () => context.go('/login'), child: const Text('Go to Log in')),
+      return AuthLayout(title: 'Reset password', art: AuthArt.shield, children: [
+        const AuthNote('Your password is changed. Log in with your new password.'),
+        AuthButton('Go to Log in', onPressed: () => context.go('/login')),
       ]);
     }
     return AuthLayout(
       title: 'Reset password',
-      icon: Icons.verified_user_rounded,
+      art: AuthArt.shield,
       subtitle: 'Create a new password for your account.',
       children: [
         Form(
@@ -62,7 +62,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
         ),
         if (error != null) ErrorText(messageFor(error)),
         if (error is LinkExpiredError) TextButton(onPressed: () => context.go('/forgot-password'), child: const Text('Forgot password')),
-        FilledButton(onPressed: state.isLoading ? null : _submit, child: const Text('Set new password')),
+        AuthButton('Set new password', onPressed: state.isLoading ? null : _submit),
       ],
     );
   }

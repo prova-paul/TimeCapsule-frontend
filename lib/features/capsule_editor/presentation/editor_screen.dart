@@ -7,11 +7,15 @@ import 'package:go_router/go_router.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/files/image_picker.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/time/dates.dart';
 import '../../../core/theme/breakpoints.dart';
+import '../../../core/widgets/app_icon.dart';
 import '../../../core/widgets/capsule_card.dart';
 import '../../../core/widgets/character_counter.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/invite_message.dart';
+import '../../../core/widgets/page_header.dart';
+import '../../../core/widgets/status_badge.dart';
 import '../domain/capsule_draft.dart';
 import 'draft_controller.dart';
 
@@ -25,13 +29,14 @@ class EditorScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final draft = ref.watch(draftControllerProvider(id));
     return Scaffold(
-      body: SafeArea(
-        child: switch (draft) {
-          AsyncData(:final value) => _EditorForm(id: id, initial: value),
-          AsyncError(:final error) => Center(child: Text(messageFor(error))),
-          _ => const Center(child: CircularProgressIndicator()),
-        },
-      ),
+      body: switch (draft) {
+        AsyncData(:final value) => _EditorForm(id: id, initial: value),
+        AsyncError(:final error) => Column(children: [
+            PageHeader(title: Text(id == null ? 'New capsule' : 'Edit capsule')),
+            Expanded(child: Center(child: Text(messageFor(error)))),
+          ]),
+        _ => const Center(child: CircularProgressIndicator()),
+      },
     );
   }
 }
@@ -63,7 +68,7 @@ class _EditorForm extends ConsumerStatefulWidget {
   ConsumerState<_EditorForm> createState() => _EditorFormState();
 }
 
-class _EditorFormState extends ConsumerState<_EditorForm> {
+class _EditorFormState extends ConsumerState<_EditorForm> with WidgetsBindingObserver {
   late final _title = TextEditingController(text: widget.initial?.title);
   late final _label = TextEditingController(text: widget.initial?.customLabel);
   late final _message = TextEditingController(text: widget.initial?.message);
@@ -84,6 +89,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
   final _photoText = <String, (TextEditingController, TextEditingController)>{};
   final _localBytes = <String, Uint8List>{};
   final _uploads = <_Upload>[];
+  var _selectedPhoto = 0;
   late DateTime? _openingDate = widget.initial?.openingDate;
   late var _sealed = widget.initial?.isSealed ?? false;
   var _aiAssisted = false;
@@ -93,7 +99,18 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
   var _saving = false;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  // The Scaffold hides the keyboard inset from its body, so the view's own metrics tell when it opens.
+  @override
+  void didChangeMetrics() => setState(() {});
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _title.dispose();
     _label.dispose();
     _message.dispose();
@@ -119,7 +136,8 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
     if (ok) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Saved.')));
   }
 
-  Future<bool> _save() async {
+  /// [openSaved]: once a new Draft is saved, switch the URL to it (Seal does that itself after its dialog).
+  Future<bool> _save({bool openSaved = true}) async {
     setState(() {
       _saving = true;
       _savedNote = false;
@@ -160,7 +178,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
       _sealed = _sealed || error is NotDraftError; // stale tab: unsaved edits are dropped
     });
     final saved = ref.read(draftControllerProvider(widget.id)).value;
-    if (error == null && _draftId == null && saved != null) {
+    if (error == null && _draftId == null && saved != null && openSaved) {
       _draftId = saved.id;
       // From now on the URL names the saved Draft; reloads open it.
       context.replace('/capsules/${saved.id}/edit');
@@ -219,55 +237,129 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
     await Future.wait([for (var i = 0; i < _parallelUploads; i++) worker()]);
   }
 
-  Widget _photosSection(TextTheme text) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpacing.sm,
-        children: [
-          Text('Photos (${_photos.length} / $_maxPhotos)', style: text.labelMedium),
-          for (final u in _uploads.where((u) => !u.done))
-            u.reason != null
-                ? Text('${u.image.name}: ${u.reason}', style: text.bodyMedium!.copyWith(color: AppColors.error))
-                : Row(spacing: AppSpacing.sm, children: [
-                    Flexible(child: Text(u.image.name, style: text.bodyMedium)),
-                    Expanded(child: LinearProgressIndicator(value: u.progress)),
-                  ]),
-          for (final photo in _photos)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: AppSpacing.md,
-              children: [
-                ClipRRect(
-                  borderRadius: const BorderRadius.all(Radius.circular(AppRadius.control)),
-                  child: SizedBox.square(
-                    dimension: AppSpacing.xxxxl,
-                    child: _localBytes[photo.id] != null
-                        ? Image.memory(_localBytes[photo.id]!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const CoverPlaceholder())
-                        : Image.network(photo.url, fit: BoxFit.cover, errorBuilder: (_, _, _) => const CoverPlaceholder()),
+  Widget _photoImage(PhotoItem p) => _localBytes[p.id] != null
+      ? Image.memory(_localBytes[p.id]!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const CoverPlaceholder())
+      : Image.network(p.url, fit: BoxFit.cover, errorBuilder: (_, _, _) => const CoverPlaceholder());
+
+  /// The demo's Photos card: a 3-column grid with a dashed upload tile, then the selected photo's caption editor.
+  Widget _photosSection(TextTheme text) {
+    final selected = _photos.isEmpty ? null : _photos[_selectedPhoto.clamp(0, _photos.length - 1)];
+    const tileRadius = BorderRadius.all(Radius.circular(AppRadius.control));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.lg,
+      children: [
+        Semantics(
+          header: true,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, spacing: AppSpacing.sm, children: [
+            Text('Photos', style: _subHeading(text)),
+            Text('${_photos.length} of $_maxPhotos', style: helpTextStyle.copyWith(fontWeight: FontWeight.w500)),
+          ]),
+        ),
+        GridView.count(
+          crossAxisCount: 3,
+          mainAxisSpacing: AppSpacing.sm,
+          crossAxisSpacing: AppSpacing.sm,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          children: [
+            for (final (i, photo) in _photos.indexed)
+              Semantics(
+                button: true,
+                selected: photo == selected,
+                label: 'Photo ${i + 1}${photo.caption?.isNotEmpty ?? false ? ': ${photo.caption}' : ''}',
+                excludeSemantics: true,
+                child: GestureDetector(
+                  onTap: () => setState(() => _selectedPhoto = i),
+                  child: Container(
+                    foregroundDecoration: photo == selected
+                        ? BoxDecoration(borderRadius: tileRadius, border: Border.all(color: AppColors.rose500, width: 3, strokeAlign: BorderSide.strokeAlignOutside))
+                        : null,
+                    child: ClipRRect(
+                      borderRadius: tileRadius,
+                      child: Stack(fit: StackFit.expand, children: [
+                        _photoImage(photo),
+                        if (photo.caption?.isNotEmpty ?? false)
+                          Align(
+                            alignment: Alignment.bottomLeft,
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.fromLTRB(8, 16, 8, 6),
+                              decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [AppColors.midnight.withValues(alpha: 0), AppColors.midnight.withValues(alpha: .6)])),
+                              child: Text(photo.caption!, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.labelSmall!.copyWith(fontSize: 11, height: 14 / 11, color: AppColors.surface)),
+                            ),
+                          ),
+                      ]),
+                    ),
                   ),
                 ),
-                Expanded(
-                  child: Column(children: [
-                    TextField(controller: _textFor(photo).$1, maxLength: 150, decoration: const InputDecoration(labelText: 'Caption')),
-                    TextField(controller: _textFor(photo).$2, maxLength: 500, maxLines: null, decoration: const InputDecoration(labelText: 'Description')),
-                  ]),
-                ),
-              ],
+              ),
+            // The demo's `.upload` tile.
+            Material(
+              color: AppColors.secondary,
+              shape: RoundedRectangleBorder(borderRadius: tileRadius, side: const BorderSide(color: AppColors.rose300, width: 1.5)),
+              child: InkWell(
+                customBorder: const RoundedRectangleBorder(borderRadius: tileRadius),
+                onTap: _photos.length < _maxPhotos ? _addPhotos : null,
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, spacing: 6, children: [
+                  const AppIcon(AppIcons.upload, size: 22, color: AppColors.primaryStrong),
+                  Text('Add photos', style: text.labelSmall!.copyWith(fontWeight: FontWeight.w600, color: AppColors.primaryStrong)),
+                ]),
+              ),
             ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(onPressed: _photos.length < _maxPhotos ? _addPhotos : null, child: const Text('Add photos')),
+          ],
+        ),
+        for (final u in _uploads.where((u) => !u.done))
+          u.reason != null
+              ? Text('${u.image.name}: ${u.reason}', style: text.bodyMedium!.copyWith(color: AppColors.error))
+              : Row(spacing: AppSpacing.sm, children: [
+                  Flexible(child: Text(u.image.name, style: text.bodyMedium)),
+                  Expanded(child: LinearProgressIndicator(value: u.progress)),
+                ]),
+        if (selected != null)
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: const BoxDecoration(color: AppColors.secondary, borderRadius: BorderRadius.all(Radius.circular(AppSpacing.lg))),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: AppSpacing.md, children: [
+              ClipRRect(borderRadius: const BorderRadius.all(Radius.circular(10)), child: SizedBox.square(dimension: 60, child: _photoImage(selected))),
+              Expanded(
+                child: Column(spacing: 10, children: [
+                  _counted(_textFor(selected).$1, 'Caption', 150, 'caption', key: ValueKey('caption-${selected.id}')),
+                  _counted(_textFor(selected).$2, 'Description', 500, 'description', minLines: 2, key: ValueKey('description-${selected.id}')),
+                ]),
+              ),
+            ]),
           ),
-        ],
-      );
+      ],
+    );
+  }
+
+  TextStyle _subHeading(TextTheme text) => text.titleLarge!.copyWith(fontSize: 19, height: 24 / 19);
 
   Future<void> _seal() async {
-    if (!await _save() || !mounted) return;
+    // A new capsule is saved here without switching the URL (that would rebuild this screen mid-seal).
+    final isNew = _draftId == null;
+    final saved = await _save(openSaved: !isNew);
+    if (!mounted) return;
+    final id = ref.read(draftControllerProvider(widget.id)).value?.id;
+    if (!saved) {
+      if (isNew && id != null) context.replace('/capsules/$id/edit');
+      return;
+    }
+    await _confirmAndSeal();
+    if (!mounted || !isNew || id == null) return;
+    // Like the demo: a new capsule opens its Capsule page once sealed, or its saved Draft if not.
+    context.replace(_sealed ? '/capsules/$id' : '/capsules/$id/edit');
+  }
+
+  Future<void> _confirmAndSeal() async {
     final other = _recipient == _RecipientChoice.someoneElse ? _recipientEmail.text.trim().toLowerCase() : null;
     final confirmed = await showConfirmDialog(
       context,
       title: 'Seal this capsule?',
       message: "You won't be able to change it after sealing.${other == null ? '' : "\n\nTimeCapsule won't contact $other. Make sure they know."}",
       confirmLabel: 'Seal',
+      icon: AppIcons.lock,
     );
     if (!confirmed || !mounted) return;
     final error = await _controller.seal();
@@ -356,12 +448,12 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
       padding: const EdgeInsets.all(AppSpacing.xxl),
       decoration: const BoxDecoration(gradient: AppGradients.night, borderRadius: BorderRadius.all(Radius.circular(AppRadius.dialog)), boxShadow: AppShadows.raised),
       child: Column(spacing: AppSpacing.lg, children: [
-        const CircleAvatar(radius: 36, backgroundColor: AppColors.petal, child: Icon(Icons.lock_rounded, size: 32, color: AppColors.midnight)),
+        const CircleAvatar(radius: 36, backgroundColor: AppColors.petal, child: AppIcon(AppIcons.lock, size: 32, color: AppColors.midnight)),
         Text('Sealed', style: text.labelLarge!.copyWith(color: AppColors.petal, letterSpacing: 1.2)),
         Semantics(header: true, child: Text(draft?.title ?? _title.text, textAlign: TextAlign.center, style: text.headlineMedium!.copyWith(color: AppColors.surface))),
         if (_error is NotDraftError) Semantics(liveRegion: true, child: Text(messageFor(_error!), style: onNight)),
         Text(
-          date == null ? 'This capsule is sealed.' : 'This capsule is sealed. It opens on ${MaterialLocalizations.of(context).formatFullDate(date)}.',
+          date == null ? 'This capsule is sealed.' : 'This capsule is sealed. It opens on ${longDate(date)}.',
           textAlign: TextAlign.center,
           style: onNight,
         ),
@@ -378,19 +470,39 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
     );
   }
 
-  Widget _counted(TextEditingController c, String label, int max, String field, {int? minLines}) => ValueListenableBuilder(
-        valueListenable: c,
-        builder: (context, value, _) => TextField(
-          controller: c,
-          minLines: minLines,
-          maxLines: minLines == null ? 1 : null,
-          maxLength: max,
-          decoration: InputDecoration(
-            labelText: label,
-            alignLabelWithHint: minLines != null,
-            errorText: _fieldError(field, 'Use at most $max characters.'),
-            counter: CharacterCounter(length: value.text.length, max: max),
-          ),
+  /// A label above its field (the demo's `.field`); the field keeps the label as its accessible name.
+  Widget _counted(TextEditingController c, String label, int max, String field,
+          {int? minLines, String? hint, bool letter = false, bool reserveCounter = false, Widget? trailing, Key? key}) =>
+      LabeledField(
+        key: key,
+        label: label,
+        trailing: trailing,
+        child: ValueListenableBuilder(
+          valueListenable: c,
+          builder: (context, value, _) {
+            final theme = Theme.of(context).inputDecorationTheme;
+            final letterStyle = messageTextStyle.copyWith(fontSize: 17, height: 30 / 17);
+            return Semantics(
+              label: label,
+              child: TextField(
+                controller: c,
+                minLines: minLines,
+                maxLines: minLines == null ? 1 : null,
+                maxLength: max,
+                style: letter ? letterStyle : null,
+                decoration: InputDecoration(
+                  hintText: hint,
+                  hintStyle: letter ? letterStyle.copyWith(color: AppColors.textSecondary) : null,
+                  errorText: _fieldError(field, 'Use at most $max characters.'),
+                  counter: CharacterCounter(length: value.text.length, max: max, reserveLine: reserveCounter),
+                  enabledBorder: letter ? _RuledBorder.of(theme.enabledBorder) : null,
+                  focusedBorder: letter ? _RuledBorder.of(theme.focusedBorder) : null,
+                  errorBorder: letter ? _RuledBorder.of(theme.errorBorder) : null,
+                  focusedErrorBorder: letter ? _RuledBorder.of(theme.focusedErrorBorder) : null,
+                ),
+              ),
+            );
+          },
         ),
       );
 
@@ -400,9 +512,11 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
     final error = _error;
     final missing = error is ValidationError && error.code == 'MISSING_FIELDS' ? error.fields : const <String>[];
     if (_sealed) {
-      return SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: AppSizes.readingWidth), child: _sealedView(text))),
+      return SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: AppSizes.readingWidth), child: _sealedView(text))),
+        ),
       );
     }
     final wide = MediaQuery.sizeOf(context).width >= expandedMin;
@@ -413,188 +527,322 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
             color: AppColors.surface,
             borderRadius: const BorderRadius.all(Radius.circular(AppRadius.card)),
             child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.xl),
+              padding: EdgeInsets.all(wide ? AppSpacing.xl : AppSpacing.lg),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: AppSpacing.lg, children: children),
             ),
           ),
         );
+    Widget fieldError(String message) => Semantics(
+          liveRegion: true,
+          child: Row(spacing: 6, children: [
+            const AppIcon(AppIcons.x, size: 16, color: AppColors.error),
+            Expanded(child: Text(message, style: text.bodyMedium!.copyWith(fontSize: 13, height: 18 / 13, fontWeight: FontWeight.w500, color: AppColors.error))),
+          ]),
+        );
 
     final cover = Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: AppSpacing.sm, children: [
-      ClipRRect(
-        key: const Key('editor-cover'),
-        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.dialog)),
-        child: AspectRatio(
-          aspectRatio: wide ? 4 / 3.2 : AppSizes.coverAspect,
-          child: _coverUrl == null
-              // The empty box is the upload button (mobile design).
-              ? Material(
-                  child: Ink(
-                    decoration: const BoxDecoration(gradient: AppGradients.blush),
-                    child: InkWell(
-                      onTap: _uploadProgress == null ? _pickCover : null,
-                      child: Column(mainAxisAlignment: MainAxisAlignment.center, spacing: AppSpacing.sm, children: [
-                        const CircleAvatar(
-                          radius: 28,
-                          backgroundColor: AppColors.surface,
-                          child: Icon(Icons.photo_camera_outlined, color: AppColors.primaryStrong),
-                        ),
-                        Text('Upload a cover photo', style: text.titleSmall!.copyWith(color: AppColors.heading)),
-                        Text('JPG, PNG or WebP, up to 10 MB', style: text.labelMedium),
-                      ]),
+      DecoratedBox(
+        decoration: const BoxDecoration(borderRadius: BorderRadius.all(Radius.circular(AppRadius.card)), boxShadow: AppShadows.card),
+        child: ClipRRect(
+          key: const Key('editor-cover'),
+          borderRadius: const BorderRadius.all(Radius.circular(AppRadius.card)),
+          child: AspectRatio(
+            aspectRatio: wide ? 4 / 3.2 : 16 / 11,
+            child: _coverUrl == null
+                // The empty box is the upload button (mobile design).
+                ? Material(
+                    child: Ink(
+                      decoration: const BoxDecoration(gradient: AppGradients.blush),
+                      child: InkWell(
+                        onTap: _uploadProgress == null ? _pickCover : null,
+                        child: Column(mainAxisAlignment: MainAxisAlignment.center, spacing: 10, children: [
+                          const DecoratedBox(
+                            decoration: BoxDecoration(color: AppColors.surface, shape: BoxShape.circle, boxShadow: AppShadows.card),
+                            child: SizedBox.square(dimension: 56, child: Center(child: AppIcon(AppIcons.camera, color: AppColors.primary))),
+                          ),
+                          Column(children: [
+                            Text('Upload a cover photo', style: text.bodyMedium!.copyWith(fontWeight: FontWeight.w500, color: AppColors.heading)),
+                            Text('JPG, PNG or WebP, up to 10 MB', style: helpTextStyle),
+                          ]),
+                        ]),
+                      ),
                     ),
-                  ),
-                )
-              : Image.network(_coverUrl!, fit: BoxFit.cover, semanticLabel: 'Cover image', errorBuilder: (_, _, _) => const CoverPlaceholder()),
+                  )
+                : Stack(fit: StackFit.expand, children: [
+                    Image.network(_coverUrl!, fit: BoxFit.cover, semanticLabel: 'Cover image', errorBuilder: (_, _, _) => const CoverPlaceholder()),
+                    // The demo's lower-half shade under the Change cover button.
+                    IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: const [.5, 1],
+                            colors: [AppColors.midnight.withValues(alpha: 0), AppColors.midnight.withValues(alpha: .4)],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 14,
+                      child: Center(
+                        child: FilledButton.icon(
+                          style: AppButtonStyles.small.merge(AppButtonStyles.secondary).copyWith(
+                                backgroundColor: WidgetStatePropertyAll(AppColors.surface.withValues(alpha: .92)),
+                                foregroundColor: const WidgetStatePropertyAll(AppColors.heading),
+                                side: const WidgetStatePropertyAll(BorderSide.none),
+                              ),
+                          onPressed: _uploadProgress == null ? _pickCover : null,
+                          icon: const AppIcon(AppIcons.camera, size: 18),
+                          label: const Text('Change cover'),
+                        ),
+                      ),
+                    ),
+                  ]),
+          ),
         ),
       ),
       if (_uploadProgress case final p?) LinearProgressIndicator(value: p),
-      if (_coverError ?? (missing.contains('cover') ? 'Add a cover to seal.' : null) case final e?)
-        Semantics(liveRegion: true, child: Text(e, style: text.bodyMedium!.copyWith(color: AppColors.error))),
-      if (_coverUrl != null)
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: _uploadProgress == null ? _pickCover : null,
-            icon: const Icon(Icons.photo_camera_rounded),
-            label: const Text('Replace cover'),
-          ),
-        ),
+      if (_coverError ?? (missing.contains('cover') ? 'Add a cover to seal.' : null) case final e?) fieldError(e),
     ]);
 
     final words = section([
-      _counted(_title, 'Title', Limits.title, 'title'),
-      Text('Category', style: text.labelMedium),
-      Wrap(
-        spacing: AppSpacing.sm,
-        runSpacing: AppSpacing.sm,
-        children: [
-          for (final c in Category.values)
-            ChoiceChip(label: Text(c.label), selected: _category == c, onSelected: (on) => setState(() => _category = on ? c : null)),
-        ],
-      ),
-      if (missing.contains('category')) Text('Choose a category to seal.', style: text.labelMedium!.copyWith(color: AppColors.error)),
-      if (_category == Category.other) _counted(_label, 'Custom label', Limits.customLabel, 'customLabel'),
-      Align(
-        alignment: Alignment.centerRight,
-        child: FilledButton.tonalIcon(
-          style: AppButtonStyles.secondary,
-          onPressed: _writeWithAi,
-          icon: const Icon(Icons.auto_awesome_rounded, size: AppSizes.iconDense),
-          label: const Text('Write with AI'),
-        ),
-      ),
-      _counted(_message, 'Message', Limits.message, 'message', minLines: 8),
-    ]);
-
-    final when = section([
-      Text('When and who', style: text.titleLarge),
-      Text('Opening date', style: text.labelMedium),
-      Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: AppSpacing.sm,
-        children: [
-          if (_openingDate case final d?) Text(MaterialLocalizations.of(context).formatFullDate(d), style: text.bodyLarge),
-          TextButton(onPressed: _pickDate, child: Text(_openingDate == null ? 'Choose opening date' : 'Change date')),
-        ],
-      ),
-      if (_fieldError('openingDate', '') case final e?) Text(e, style: text.labelMedium!.copyWith(color: AppColors.error)),
-      Text('Recipient', style: text.labelMedium),
-      RadioGroup<_RecipientChoice>(
-        groupValue: _recipient,
-        onChanged: (v) => setState(() => _recipient = v ?? _RecipientChoice.none),
-        child: Column(children: [
-          for (final (choice, label) in const [
-            (_RecipientChoice.none, 'Not yet'),
-            (_RecipientChoice.self, 'Myself'),
-            (_RecipientChoice.someoneElse, 'Someone else'),
-          ])
-            RadioListTile<_RecipientChoice>(value: choice, title: Text(label), contentPadding: EdgeInsets.zero, dense: true),
-        ]),
-      ),
-      if (missing.contains('recipient')) Text('Choose a recipient to seal.', style: text.labelMedium!.copyWith(color: AppColors.error)),
-      if (_recipient == _RecipientChoice.someoneElse) ...[
-        TextField(
-          controller: _recipientName,
-          maxLength: 80,
-          decoration: InputDecoration(labelText: 'Recipient name', errorText: _recipientErrors['recipientName']),
-        ),
-        TextField(
-          controller: _recipientEmail,
-          keyboardType: TextInputType.emailAddress,
-          decoration: InputDecoration(labelText: 'Recipient email', errorText: _recipientErrors['recipientEmail']),
-        ),
-      ],
-    ]);
-
-    final actions = Row(mainAxisSize: MainAxisSize.min, spacing: AppSpacing.sm, children: [
-      Flexible(child: FilledButton(style: AppButtonStyles.secondary, onPressed: _saving ? null : _saveDraft, child: const Text('Save draft'))),
-      if (_draftId != null)
-        Flexible(child: FilledButton.icon(onPressed: _saving ? null : _seal, icon: const Icon(Icons.lock_rounded), label: const Text('Seal capsule'))),
-    ]);
-
-    final form = SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, wide ? AppSpacing.xxxl : AppSpacing.lg),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpacing.lg,
+      _counted(_title, 'Title', Limits.title, 'title', hint: 'Give your capsule a title', reserveCounter: true),
+      Semantics(
+        container: true,
+        label: 'Category',
+        child: LabeledField(
+          label: 'Category',
+          child: Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
             children: [
-              Row(children: [
-                Expanded(
-                  child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: AppSpacing.sm, runSpacing: AppSpacing.xs, children: [
-                    Semantics(header: true, child: Text(_draftId == null ? 'New capsule' : 'Edit draft', style: text.headlineMedium)),
-                    Container(
-                      key: const Key('draft-chip'),
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 2),
-                      decoration: const ShapeDecoration(shape: StadiumBorder(side: BorderSide(color: AppColors.primaryStrong)), color: AppColors.surface),
-                      child: Row(mainAxisSize: MainAxisSize.min, spacing: 4, children: [
-                        const Icon(Icons.edit_outlined, size: 14, color: AppColors.primaryStrong),
-                        Text('Draft', style: text.labelMedium!.copyWith(color: AppColors.primaryStrong)),
-                      ]),
-                    ),
-                  ]),
-                ),
-                if (wide) actions,
-              ]),
-              if (error is OfflineError)
-                MaterialBanner(
-                  backgroundColor: AppColors.warningContainer,
-                  content: Text("You're offline. Your text is kept here; try again when you're back.",
-                      style: text.bodyMedium!.copyWith(color: AppColors.onWarningContainer)),
-                  actions: [TextButton(onPressed: _save, child: const Text('Retry'))],
-                )
-              else if (error != null && error is! ValidationError)
-                Semantics(liveRegion: true, child: Text(messageFor(error), style: text.bodyMedium!.copyWith(color: AppColors.error))),
-              if (_savedNote) Semantics(liveRegion: true, child: Text('Saved.', style: text.bodyMedium!.copyWith(color: AppColors.success))),
-              if (wide)
-                Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: AppSpacing.xl, children: [
-                  Expanded(flex: 5, child: cover),
-                  Expanded(flex: 6, child: words),
-                ])
-              else ...[cover, words],
-              if (wide)
-                Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: AppSpacing.xl, children: [
-                  Expanded(flex: 5, child: section([_photosSection(text)])),
-                  Expanded(flex: 6, child: when),
-                ])
-              else ...[section([_photosSection(text)]), when],
-              if (_draftId != null) Center(child: TextButton(onPressed: _delete, child: const Text('Delete draft'))),
+              for (final c in Category.values)
+                ChoiceChip(materialTapTargetSize: MaterialTapTargetSize.shrinkWrap, label: Text(c.label), selected: _category == c, onSelected: (on) => setState(() => _category = on ? c : null)),
             ],
           ),
         ),
       ),
-    );
-    if (wide) return form;
-    // Phones: the two main actions stay within reach in a sticky bar.
-    return Column(children: [
-      Expanded(child: form),
-      Material(
-        color: AppColors.surface,
-        elevation: 0,
-        child: SafeArea(top: false, child: Padding(padding: const EdgeInsets.all(AppSpacing.md), child: Center(child: actions))),
+      if (missing.contains('category')) fieldError('Choose a category to seal.'),
+      if (_category == Category.other) _counted(_label, 'Custom label', Limits.customLabel, 'customLabel', hint: 'For example: Travel'),
+      _counted(
+        _message,
+        'Message',
+        Limits.message,
+        'message',
+        minLines: 6,
+        letter: true,
+        reserveCounter: true,
+        hint: 'Write something special…',
+        trailing: FilledButton.icon(
+          style: AppButtonStyles.small.merge(AppButtonStyles.soft),
+          onPressed: _writeWithAi,
+          icon: const AppIcon(AppIcons.sparkle, size: 18),
+          label: const Text('Write with AI'),
+        ),
       ),
     ]);
+
+    final date = _openingDate;
+    final when = section([
+      Semantics(header: true, child: Text('When and who', style: _subHeading(text))),
+      LabeledField(
+        label: 'Opening date',
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 6, children: [
+          // Opens the date picker; looks like the demo's date input with a calendar icon.
+          Semantics(
+            button: true,
+            label: 'Opening date',
+            value: date == null ? null : longDate(date),
+            excludeSemantics: true,
+            child: InkWell(
+              key: const Key('opening-date'),
+              onTap: _pickDate,
+              borderRadius: const BorderRadius.all(Radius.circular(AppRadius.control)),
+              child: InputDecorator(
+                isEmpty: date == null,
+                decoration: InputDecoration(
+                  hintText: 'Choose a date',
+                  prefixIcon: const AppIcon(AppIcons.calendar, size: 20),
+                  errorText: _fieldError('openingDate', ''),
+                ),
+                child: Text(date == null ? '' : longDate(date), style: text.bodyLarge!.copyWith(fontSize: 15)),
+              ),
+            ),
+          ),
+          // shortcut: the Home Time Zone name lives in the profile feature, so it is not named here.
+          Text(date == null ? 'It opens at midnight in your Home Time Zone.' : 'Opens ${weekdayDate(date)} at 00:00 in your Home Time Zone.', style: helpTextStyle),
+        ]),
+      ),
+      LabeledField(
+        label: 'Recipient',
+        child: RadioGroup<_RecipientChoice>(
+          groupValue: _recipient,
+          onChanged: (v) => setState(() => _recipient = v ?? _RecipientChoice.none),
+          child: Column(spacing: 2, children: [
+            for (final (choice, label) in const [
+              (_RecipientChoice.none, 'Not yet'),
+              (_RecipientChoice.self, 'Myself'),
+              (_RecipientChoice.someoneElse, 'Someone else'),
+            ])
+              RadioListTile<_RecipientChoice>(
+                value: choice,
+                title: Text(label, style: text.bodyLarge!.copyWith(fontSize: 15)),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                visualDensity: VisualDensity.compact,
+                horizontalTitleGap: AppSpacing.xs,
+              ),
+          ]),
+        ),
+      ),
+      if (missing.contains('recipient')) fieldError('Choose a recipient to seal.'),
+      if (_recipient == _RecipientChoice.someoneElse) ...[
+        LabeledField(
+          label: 'Recipient name',
+          child: Semantics(
+            label: 'Recipient name',
+            child: TextField(controller: _recipientName, maxLength: 80, decoration: InputDecoration(counterText: '', errorText: _recipientErrors['recipientName'])),
+          ),
+        ),
+        LabeledField(
+          label: 'Recipient email',
+          child: Semantics(
+            label: 'Recipient email',
+            child: TextField(
+              controller: _recipientEmail,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(errorText: _recipientErrors['recipientEmail']),
+            ),
+          ),
+        ),
+      ],
+    ]);
+
+    final save = FilledButton(style: AppButtonStyles.secondary, onPressed: _saving ? null : _saveDraft, child: const Text('Save draft'));
+    final seal = FilledButton.icon(onPressed: _saving ? null : _seal, icon: const AppIcon(AppIcons.lock, size: 18), label: const Text('Seal capsule'));
+
+    final status = <Widget>[
+      if (error is OfflineError)
+        MaterialBanner(
+          backgroundColor: AppColors.warningContainer,
+          content: Text("You're offline. Your text is kept here; try again when you're back.", style: text.bodyMedium!.copyWith(color: AppColors.onWarningContainer)),
+          actions: [TextButton(onPressed: _save, child: const Text('Retry'))],
+        )
+      else if (error != null && error is! ValidationError)
+        Semantics(liveRegion: true, child: Text(messageFor(error), style: text.bodyMedium!.copyWith(color: AppColors.error))),
+      if (_savedNote) Semantics(liveRegion: true, child: Text('Saved.', style: text.bodyMedium!.copyWith(color: AppColors.success))),
+    ];
+    final photos = section([_photosSection(text)]);
+    final delete = _draftId == null
+        ? null
+        : Center(
+            child: TextButton.icon(
+              style: AppButtonStyles.dangerText,
+              onPressed: _delete,
+              icon: const AppIcon(AppIcons.trash, size: 18),
+              label: const Text('Delete draft'),
+            ),
+          );
+
+    final header = PageHeader(
+      title: Row(mainAxisSize: MainAxisSize.min, spacing: AppSpacing.sm, children: [
+        Flexible(child: Text(_draftId == null ? 'New capsule' : 'Edit capsule', overflow: TextOverflow.ellipsis)),
+        const StatusBadge(key: Key('draft-chip'), status: BadgeStatus.draft, outlined: true),
+      ]),
+      trailing: wide ? Row(mainAxisSize: MainAxisSize.min, spacing: AppSpacing.sm, children: [save, seal]) : null,
+    );
+
+    if (wide) {
+      return Column(children: [
+        header,
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.xxxl),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: AppSpacing.lg, children: [
+                  ...status,
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: AppSpacing.xl, children: [
+                    Expanded(flex: 5, child: cover),
+                    Expanded(flex: 6, child: words),
+                  ]),
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: AppSpacing.xl, children: [
+                    Expanded(flex: 5, child: photos),
+                    Expanded(flex: 6, child: when),
+                  ]),
+                  ?delete,
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ]);
+    }
+
+    // Phones: the demo's `.actbar` floats 12 px from the sides and 14 px from the bottom.
+    return Stack(children: [
+      Column(children: [
+        header,
+        Expanded(
+          child: SingleChildScrollView(
+            // + the system bar: the action bar sits above it (its SafeArea).
+            padding: EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, 120 + MediaQuery.paddingOf(context).bottom),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 18, children: [...status, cover, words, photos, when, ?delete]),
+          ),
+        ),
+      ]),
+      // While the keyboard is up the bar would ride on it and cover the field being typed in.
+      if (View.of(context).viewInsets.bottom == 0)
+      Positioned(
+        left: AppSpacing.md,
+        right: AppSpacing.md,
+        bottom: 14,
+        child: SafeArea(
+          top: false,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppColors.surface.withValues(alpha: .96),
+              borderRadius: const BorderRadius.all(Radius.circular(26)),
+              boxShadow: AppShadows.floating,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              child: Row(spacing: 10, children: [Expanded(child: save), Expanded(child: seal)]),
+            ),
+          ),
+        ),
+      ),
+    ]);
+  }
+}
+
+/// The demo's `.input.letter` rules: a 1 px line at the foot of each 30 px text line, painted with the
+/// border (above the fill, under the text) so they stay inside the box.
+class _RuledBorder extends OutlineInputBorder {
+  const _RuledBorder({super.borderSide, super.borderRadius});
+
+  _RuledBorder.of(InputBorder? b) : this(borderSide: b?.borderSide ?? const BorderSide(), borderRadius: (b as OutlineInputBorder?)?.borderRadius ?? BorderRadius.zero);
+
+  @override
+  _RuledBorder copyWith({BorderSide? borderSide, BorderRadius? borderRadius, double? gapPadding}) =>
+      _RuledBorder(borderSide: borderSide ?? this.borderSide, borderRadius: borderRadius ?? this.borderRadius);
+
+  @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) => switch (super.lerpFrom(a, t)) { final OutlineInputBorder o => _RuledBorder.of(o), final other => other };
+
+  @override
+  ShapeBorder? lerpTo(ShapeBorder? b, double t) => switch (super.lerpTo(b, t)) { final OutlineInputBorder o => _RuledBorder.of(o), final other => other };
+
+  @override
+  void paint(Canvas canvas, Rect rect, {double? gapStart, double gapExtent = 0, double gapPercentage = 0, TextDirection? textDirection}) {
+    final rule = Paint()..color = AppArt.paperRule;
+    for (var y = rect.top + 13 + 29; y < rect.bottom - 2; y += 30) {
+      canvas.drawRect(Rect.fromLTWH(rect.left + 1, y, rect.width - 2, 1), rule);
+    }
+    super.paint(canvas, rect, gapStart: gapStart, gapExtent: gapExtent, gapPercentage: gapPercentage, textDirection: textDirection);
   }
 }

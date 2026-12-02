@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:time_capsule/core/theme/app_theme.dart';
+import 'package:time_capsule/core/widgets/app_icon.dart';
 import 'package:time_capsule/core/widgets/capsule_card.dart';
 import 'package:time_capsule/core/widgets/character_counter.dart';
 import 'package:time_capsule/core/widgets/confirm_dialog.dart';
@@ -22,13 +23,13 @@ void main() {
     for (final s in BadgeStatus.values) {
       await tester.pumpWidget(host(StatusBadge(status: s)));
       expect(find.bySemanticsLabel(s.label), findsOneWidget);
-      expect(find.byIcon(s.icon), findsOneWidget);
+      expect(find.byWidgetPredicate((w) => w is AppIcon && w.icon == s.icon), findsOneWidget);
     }
     semantics.dispose();
   });
 
   testWidgets('HTML in a title is shown literally', (tester) async {
-    await tester.pumpWidget(host(const CapsuleCard(title: '<b>hi</b>', status: BadgeStatus.draft, metadata: 'Personal')));
+    await tester.pumpWidget(host(const CapsuleCard(title: '<b>hi</b>', status: BadgeStatus.draft, category: 'Personal', date: 'No date yet')));
     expect(find.text('<b>hi</b>'), findsOneWidget);
   });
 
@@ -37,7 +38,8 @@ void main() {
       const CapsuleCard(
         title: 'A long capsule title that wraps across lines',
         status: BadgeStatus.upcoming,
-        metadata: 'Celebration · Opens 1 Jan 2030',
+        category: 'Celebration',
+        date: 'Opens 1 Jan 2030',
         countdown: Countdown(remaining: Duration(days: 12, hours: 3, minutes: 4)),
       ),
       textScale: 2,

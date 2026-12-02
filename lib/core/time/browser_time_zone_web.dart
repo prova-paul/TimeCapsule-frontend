@@ -10,4 +10,6 @@ extension type _ResolvedOptions._(JSObject _) implements JSObject {
   external String get timeZone;
 }
 
+Future<void> init() async {}
+
 String browserTimeZone() => _DateTimeFormat().resolvedOptions().timeZone;
