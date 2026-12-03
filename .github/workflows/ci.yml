@@ -61,5 +61,19 @@ jobs:
           npx playwright install --with-deps chromium
           npm test
 
+  # The web app is built inside the TimeCapsule-backend repo's Docker image (ADR-0016),
+  # so a green push to main asks Render to rebuild that one service.
+  deploy:
+    needs: frontend
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Render deploy hook
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "No RENDER_DEPLOY_HOOK_URL secret: skipped"; exit 0; fi
+          curl -fsS -X POST "$HOOK" > /dev/null
+
   # ADR-0013: no deploy jobs while the MVP runs on localhost only. The staging and
   # production jobs (Render, Cloudflare Pages, Supabase) return with hosting; see git history.
