@@ -1,6 +1,6 @@
 # Frontend (Flutter: web, Android, iOS)
 
-> Requirements: `../docs/implementation-spec.md`. Vocabulary: `../GLOSSARY.md`. API contract: `../backend/openapi.json`.
+> Requirements: `docs/implementation-spec.md`. Vocabulary: `GLOSSARY.md`. API contract: `openapi.json` in the TimeCapsule-backend repo.
 
 ## Architecture
 
@@ -30,7 +30,7 @@ flutter build ios --simulator --dart-define-from-file=config/ios-simulator.json 
 flutter build apk --release --dart-define-from-file=config/prod.json        # installable APK against the hosted API
 flutter build appbundle --release --dart-define-from-file=config/prod.json  # Play Store AAB (upload key: android/key.properties)
 flutter build ipa --release --dart-define-from-file=config/prod.json        # App Store IPA (needs an Apple Developer team)
-# Store steps: ../docs/mobile-release.md. The web app is built by the repo-root Dockerfile for Render (ADR-0016).
+# Store steps: docs/mobile-release.md. The web app is built by the TimeCapsule-backend repo's Dockerfile for Render (it clones this repo) (ADR-0016).
 flutter analyze
 flutter test
 flutter build web --release --no-web-resources-cdn --dart-define=API_BASE_URL=<url>
@@ -53,3 +53,21 @@ cd e2e && API_ORIGIN=https://api.example.test R2_ORIGIN=https://r2.example.test 
 5. After each part, update `progress.md`: what was built, which tests were added, pass/fail, blockers.
 
 Test types, used only when the ticket needs them: widget and controller tests with fake repositories (ADR-0004); Playwright on the web build for user-visible flows.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in GitHub Issues for `prova-paul/TimeCapsule`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at repo root (same copy in both repos: change it in both). See `docs/agents/domain.md`.
+
+## Other repo
+
+The backend lives in `prova-paul/TimeCapsule-backend`. Clone both side by side as `backend/` and `frontend/` so paths in docs match.

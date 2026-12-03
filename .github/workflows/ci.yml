@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    env:
+      # Hosts the CSP allows in the emulated build; placeholders until hosting exists (ADR-0013).
+      API_ORIGIN: ${{ vars.API_ORIGIN || 'https://api.example.test' }}
+      R2_ORIGIN: ${{ vars.R2_ORIGIN || 'https://r2.example.test' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.7 # same as local; bump both together
+          cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Analyse
+        run: flutter analyze
+
+      - name: Unit and widget tests
+        run: flutter test
+
+      # Goldens are Linux images; on a mismatch, the CI renders are the files to review and commit.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: golden-failures
+          path: test/**/failures/
+
+      # Only the public API base URL reaches the client (spec: no client secrets).
+      # CanvasKit is self-hosted so the CSP can stay limited to the app's own hosts.
+      - name: Build web
+        run: >
+          flutter build web --release --no-web-resources-cdn
+          --dart-define=API_BASE_URL=${{ vars.API_BASE_URL || 'http://localhost:3000' }}
+
+      - name: Build holds no secret key
+        run: |
+          if grep -rEl "JWT_SECRET|OPENAI_API_KEY|R2_SECRET|DATABASE_URL|sk-[A-Za-z0-9]{20}" build/web; then
+            echo "A secret key reached the web build"; exit 1
+          fi
+
+      - name: End-to-end (local Cloudflare emulator)
+        working-directory: e2e
+        run: |
+          ../scripts/fill-headers.sh ../build/web/_headers
+          npm ci
+          npx playwright install --with-deps chromium
+          npm test
+
+  # ADR-0013: no deploy jobs while the MVP runs on localhost only. The staging and
+  # production jobs (Render, Cloudflare Pages, Supabase) return with hosting; see git history.
