@@ -72,6 +72,7 @@ jobs:
         env:
           HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |
+          HOOK=$(printf %s "$HOOK" | tr -d '[:space:]') # a pasted secret can end in a newline
           if [ -z "$HOOK" ]; then echo "No RENDER_DEPLOY_HOOK_URL secret: skipped"; exit 0; fi
           curl -fsS -X POST "$HOOK" > /dev/null
 
