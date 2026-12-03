@@ -79,3 +79,12 @@ class TimelineController extends AsyncNotifier<TimelineList> {
 }
 
 final timelineProvider = AsyncNotifierProvider.autoDispose<TimelineController, TimelineList>(TimelineController.new);
+
+/// Unlocked Capsules I have not opened yet, newest first (the unlock animation's candidates).
+/// shortcut: the newest 20 unlocked only; page further if people collect many unopened ones.
+const readyToOpenQuery = TimelineQuery(status: DisplayStatus.unlocked, sort: TimelineSort.recent);
+
+final readyCapsulesProvider = FutureProvider.autoDispose<List<TimelineItem>>((ref) async {
+  final page = await ref.read(timelineRepositoryProvider).page(readyToOpenQuery);
+  return page.items.where((i) => i.readyToOpen).toList();
+});

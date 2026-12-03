@@ -66,12 +66,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       ShellRoute(
         builder: (context, state, child) => AppShell(location: state.matchedLocation, child: child),
         routes: [
-          GoRoute(path: '/timeline', builder: (_, _) => const TimelineScreen()),
+          GoRoute(path: '/timeline', builder: (_, s) => TimelineScreen(unlockedId: s.uri.queryParameters['unlocked'])),
           GoRoute(path: '/settings', builder: (_, _) => const ProfileSettingsScreen()),
           GoRoute(path: '/notifications', builder: (_, _) => const NotificationsScreen()),
           GoRoute(path: '/capsules/new', builder: (_, _) => const EditorScreen()),
           GoRoute(path: '/capsules/:id/edit', builder: (_, s) => EditorScreen(id: s.pathParameters['id'])),
-          GoRoute(path: '/capsules/:id', builder: (_, s) => CapsuleDetailsScreen(id: s.pathParameters['id']!)),
+          GoRoute(
+            path: '/capsules/:id',
+            builder: (_, s) => CapsuleDetailsScreen(id: s.pathParameters['id']!, afterUnlock: s.uri.queryParameters['from'] == 'unlock'),
+          ),
         ],
       ),
       // Pushed by the editor; pops with the chosen text.

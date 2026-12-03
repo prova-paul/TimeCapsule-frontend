@@ -21,6 +21,8 @@ class TimelineItem {
     required this.displayStatus,
     required this.role,
     this.senderName,
+    this.readyToOpen = false,
+    this.sealedAt,
   });
 
   final String id;
@@ -38,6 +40,10 @@ class TimelineItem {
 
   /// The Owner's name on a received Capsule.
   final String? senderName;
+
+  /// Unlocked, I am its Recipient, and I have not opened it yet (the unlock animation's candidates).
+  final bool readyToOpen;
+  final DateTime? sealedAt;
 }
 
 /// Filters and sort sent to the server; null means "all".
@@ -76,4 +82,10 @@ class ViewPrefs {
 abstract interface class ViewPrefsStore {
   ViewPrefs read();
   void write(ViewPrefs prefs);
+}
+
+/// Capsules whose unlock animation already played on this device (it plays once each).
+abstract interface class UnlockSeenStore {
+  bool seen(String id);
+  void markSeen(String id);
 }

@@ -6,7 +6,7 @@ SharedPreferencesWithCache? _prefs;
 Future<void> init() async {
   try {
     _prefs = await SharedPreferencesWithCache.create(
-      cacheOptions: const SharedPreferencesWithCacheOptions(allowList: {'tc.timeline.view', 'tc.timeline.sort'}),
+      cacheOptions: const SharedPreferencesWithCacheOptions(allowList: {'tc.timeline.view', 'tc.timeline.sort', 'tc.unlock.seen'}),
     );
   } catch (_) {
     // No plugin (tests): nothing is kept, as before.

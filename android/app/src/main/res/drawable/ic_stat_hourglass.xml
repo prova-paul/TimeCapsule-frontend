@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The hourglass mark, white on transparent as Android status-bar icons must be (viewBox 40 x 50). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="50"
+    android:viewportHeight="50">
+    <group android:translateX="5">
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3.5" android:strokeLineCap="round"
+            android:pathData="M6,3h28M6,47h28" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2.6" android:strokeLineJoin="round"
+            android:pathData="M9,5c0,12 9,14 9,20S9,33 9,45h22c0,-12 -9,-14 -9,-20s9,-8 9,-20z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M12.5,9h15c-1,6 -5.5,9 -7.5,12 -2,-3 -6.5,-6 -7.5,-12z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M11,43c1,-6 6,-8 9,-9 3,1 8,3 9,9z" />
+    </group>
+</vector>

@@ -17,6 +17,8 @@ TimelineItem timelineItemFromJson(Map<String, dynamic> j) => TimelineItem(
       displayStatus: DisplayStatus.values.byName(j['displayStatus'] as String),
       role: CapsuleRole.values.byName(j['role'] as String),
       senderName: j['senderName'] as String?,
+      readyToOpen: j['readyToOpen'] == true,
+      sealedAt: _date(j['sealedAt']),
     );
 
 class DioTimelineRepository implements TimelineRepository {

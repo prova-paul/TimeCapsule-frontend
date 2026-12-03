@@ -14,10 +14,13 @@ val keystoreProperties = Properties().apply {
 
 android {
     namespace = "app.timecapsule.time_capsule"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications 23 (androidx.core 1.19) compiles against API 37; targetSdk is unchanged.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // flutter_local_notifications schedules with java.time, desugared for older Android.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -64,4 +67,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

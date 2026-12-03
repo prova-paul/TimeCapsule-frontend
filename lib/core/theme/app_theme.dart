@@ -445,3 +445,51 @@ ThemeData buildAppTheme() {
     ),
   );
 }
+
+/// The unlock animation (docs/local-unlock-notifications.md): midnight navy, pastel-pink envelope, warm gold light.
+abstract final class AppUnlock {
+  static const nightTop = Color(0xFF2C2858);
+  static const nightLow = Color(0xFF1A1736);
+  static const envLight = Color(0xFFFDEBF0);
+  static const env = Color(0xFFF9D6E0);
+  static const envMid = Color(0xFFF3C2D0);
+  static const envDeep = Color(0xFFE6A2B7);
+  static const gold = Color(0xFFFFD08F);
+  static const goldDeep = Color(0xFFF0A35C);
+  static const ink = Color(0xFFFDEAF0);
+  static const inkSoft = Color(0xFFF2C9D6);
+  static const glowPink = Color(0xFFF07AA0);
+  static const titleGlow = Color(0x99F07AA0);
+  static const duskTop = Color(0x003A2F66);
+  static const duskViolet = Color(0xCC7A4C8E);
+  static const duskRose = Color(0xFFE68E9E);
+  static const duskLow = Color(0x00F6B6A8);
+  static const hills = Color(0xFF2B2149);
+  static const pinkTop = Color(0xFF4A3770);
+  static const pinkMid = Color(0xFFE9A9C2);
+  static const pinkLow = Color(0xFFF9DDE6);
+  static const pocketShade = Color(0x40632345);
+  static const pocketShadeClear = Color(0x00632345);
+  static const foldShadow = Color(0xFF7A2E4F);
+  static const photoShadow = Color(0x40160F2E);
+  static const photoPaper = Color(0xFFFFFBF8);
+  static const cardShadow = Color(0x66100B28);
+  static const cardTop = Color(0xFFFFF6F4);
+  static const cardLow = Color(0xFFFBE6EA);
+  static const woodLight = Color(0xFF9A6840);
+  static const woodDark = Color(0xFF5C3923);
+  static const bronzeLight = Color(0xFFC08D5C);
+  static const bronzeDark = Color(0xFF6A4128);
+  static const bronzeShine = Color(0xFFF3C994);
+  static const sandLight = Color(0xFFFFE0A8);
+  static const sandStream = Color(0xFFFFE6B8);
+  static const glassEdge = Color(0xFFFFE6D2);
+  static const glitter = Color(0xFFFFE7B8);
+  static const ring = Color(0xFFFFD9B0);
+  static const burstGlow = Color(0xFFFFEBC4);
+  static const burstCore = Color(0xFFFFF4DE);
+  static const burstHeart = Color(0xFFFFF7E8);
+  static const sparkle = Color(0xFFFFF1DA);
+  static const petalSoft = Color(0xFFF6A9C2);
+  static const readyGlow = Color(0x59E0527F); // a Ready to open card
+}

@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'api_client.dart';
+import '../notifications/unlock_alerts.dart';
 import 'token_store.dart';
 
 /// Talks to the refresh and logout routes. Web: the refresh token is an HttpOnly cookie the app
@@ -67,6 +68,7 @@ class Session extends AsyncNotifier<String?> {
 
   Future<void> logout() async {
     await ref.read(sessionApiProvider).logout();
+    await ref.read(unlockAlertsProvider).clear(); // the next person on this phone gets none of these
     state = const AsyncData(null);
   }
 }

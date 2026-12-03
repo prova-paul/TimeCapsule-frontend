@@ -16,13 +16,18 @@ import '../../../core/widgets/decor.dart';
 import '../../../core/widgets/reveal.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../domain/timeline_repository.dart';
+import '../providers.dart';
 import 'timeline_controllers.dart';
+import 'unlock_ceremony.dart';
 
 const _categories = {'personal': 'Personal', 'celebration': 'Celebration', 'relationship': 'Relationship', 'other': 'Other'};
 
 /// The signed-in home (spec: memory-timeline).
 class TimelineScreen extends ConsumerWidget {
-  const TimelineScreen({super.key});
+  const TimelineScreen({super.key, this.unlockedId});
+
+  /// From a tapped unlock alert: play the unlock animation for this Capsule.
+  final String? unlockedId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -33,7 +38,9 @@ class TimelineScreen extends ConsumerWidget {
     final pad = screenPaddingFor(width);
 
     return Scaffold(
-      body: NotificationListener<ScrollNotification>(
+      body: _UnlockTrigger(
+        unlockedId: unlockedId,
+        child: NotificationListener<ScrollNotification>(
         onNotification: (n) {
           if (n.metrics.extentAfter < 400) ref.read(timelineProvider.notifier).loadMore();
           return false;
@@ -105,8 +112,57 @@ class TimelineScreen extends ConsumerWidget {
           ],
         ),
       ),
+      ),
     );
   }
+}
+
+/// Plays the unlock animation once Home knows which Capsules are ready to open: the one a tapped alert
+/// named, or else the newest one this device has not played yet (once each).
+class _UnlockTrigger extends ConsumerStatefulWidget {
+  const _UnlockTrigger({required this.unlockedId, required this.child});
+
+  final String? unlockedId;
+  final Widget child;
+
+  @override
+  ConsumerState<_UnlockTrigger> createState() => _UnlockTriggerState();
+}
+
+class _UnlockTriggerState extends ConsumerState<_UnlockTrigger> {
+  var _played = false;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual(readyCapsulesProvider, (_, next) => _maybePlay(next.value), fireImmediately: true);
+  }
+
+  void _maybePlay(List<TimelineItem>? ready) {
+    if (_played || ready == null) return;
+    final seen = ref.read(unlockSeenStoreProvider);
+    final item = widget.unlockedId != null
+        ? ready.where((i) => i.id == widget.unlockedId).firstOrNull
+        : ready.where((i) => !seen.seen(i.id)).firstOrNull;
+    if (item == null) return;
+    _played = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _play(item, seen));
+  }
+
+  Future<void> _play(TimelineItem item, UnlockSeenStore seen) async {
+    if (!mounted) return;
+    final yes = await showUnlockCeremony(
+      context,
+      title: (item.title?.isNotEmpty ?? false) ? item.title! : 'Untitled capsule',
+      sealedAt: item.sealedAt,
+      cover: item.coverUrl == null ? const CoverPlaceholder() : Image.network(item.coverUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const CoverPlaceholder()),
+    );
+    seen.markSeen(item.id);
+    if (yes && mounted) context.go('/capsules/${item.id}?from=unlock');
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _Toolbar extends ConsumerWidget {
@@ -401,6 +457,7 @@ class _Card extends ConsumerWidget {
       dense: dense,
       horizontal: horizontal,
       sender: item.role == CapsuleRole.received ? item.senderName : null,
+      ready: item.readyToOpen,
       countdown: waiting && item.unlockAt != null ? _LiveCountdown(item.unlockAt!, dense: dense && !horizontal) : null,
       cover: item.coverUrl == null ? null : Image.network(item.coverUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const CoverPlaceholder()),
       onTap: () => context.go(item.displayStatus == DisplayStatus.draft ? '/capsules/${item.id}/edit' : '/capsules/${item.id}'),

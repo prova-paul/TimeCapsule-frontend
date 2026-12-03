@@ -22,3 +22,17 @@ class BrowserViewPrefsStore implements ViewPrefsStore {
     impl.setItem('tc.timeline.sort', prefs.sort.name);
   }
 }
+
+/// Seen ids as one comma-separated key; the newest 200 are kept.
+class BrowserUnlockSeenStore implements UnlockSeenStore {
+  List<String> _ids() => impl.getItem('tc.unlock.seen')?.split(',') ?? const [];
+
+  @override
+  bool seen(String id) => _ids().contains(id);
+
+  @override
+  void markSeen(String id) {
+    final ids = [..._ids().where((i) => i != id), id];
+    impl.setItem('tc.unlock.seen', ids.skip((ids.length - 200).clamp(0, ids.length)).join(','));
+  }
+}

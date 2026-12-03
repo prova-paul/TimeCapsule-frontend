@@ -19,6 +19,7 @@ class CapsuleCard extends StatelessWidget {
     this.sender,
     this.dense = false,
     this.horizontal = false,
+    this.ready = false,
   });
 
   final String title;
@@ -36,6 +37,9 @@ class CapsuleCard extends StatelessWidget {
   final bool dense;
   final bool horizontal;
 
+  /// Unlocked but not opened yet: "Ready to open" with a soft rose glow.
+  final bool ready;
+
   @override
   Widget build(BuildContext context) {
     final small = dense || horizontal;
@@ -51,7 +55,13 @@ class CapsuleCard extends StatelessWidget {
         aspectRatio: horizontal ? 4 / 3 : 16 / 10,
         child: Stack(fit: StackFit.expand, children: [
           cover ?? const CoverPlaceholder(),
-          Positioned(top: 10, left: 10, child: StatusBadge(status: status, dense: dense && !horizontal, onCover: true)),
+          Positioned(top: 10, left: 10, child: StatusBadge(
+            status: status,
+            dense: dense && !horizontal,
+            onCover: true,
+            label: ready ? 'Ready to open' : null,
+            icon: ready ? AppIcons.sparkle : null,
+          )),
         ]),
       ),
     );
@@ -91,10 +101,10 @@ class CapsuleCard extends StatelessWidget {
     );
 
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.all(Radius.circular(AppRadius.card)),
-        boxShadow: AppShadows.card,
+        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.card)),
+        boxShadow: ready ? const [...AppShadows.card, BoxShadow(color: AppUnlock.readyGlow, blurRadius: 18, spreadRadius: 1)] : AppShadows.card,
       ),
       child: Material(
         type: MaterialType.transparency,

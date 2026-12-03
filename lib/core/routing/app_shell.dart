@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/notifications/presentation/notification_bell.dart';
 import '../../features/notifications/presentation/notifications_controllers.dart';
 import '../../features/profile/presentation/profile_controllers.dart';
+import '../../features/timeline/providers.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/decor.dart';
@@ -68,13 +69,22 @@ class _RefreshOnResumeState extends ConsumerState<_RefreshOnResume> {
       if (kIsWeb) return;
       ref.read(unreadCountProvider.notifier).refresh();
       ref.invalidate(notificationsControllerProvider);
+      _syncAlerts();
+    },
+    // Leaving the app right after sealing still schedules that Capsule's alert.
+    onHide: () {
+      if (!kIsWeb) _syncAlerts();
     },
   );
+
+  /// Phone alerts follow the latest Capsules; the web has none (`enabled` is false there).
+  void _syncAlerts() => ref.read(syncUnlockAlertsProvider)().catchError((Object _) {});
 
   @override
   void initState() {
     super.initState();
     _listener; // created now so it hears the first resume
+    Future.microtask(_syncAlerts);
   }
 
   @override

@@ -20,16 +20,19 @@ import '../providers.dart';
 
 /// Capsule Details (spec: Capsule Details views). Locked: metadata and the Countdown only.
 class CapsuleDetailsScreen extends ConsumerWidget {
-  const CapsuleDetailsScreen({super.key, required this.id});
+  const CapsuleDetailsScreen({super.key, required this.id, this.afterUnlock = false});
 
   final String id;
+
+  /// Arrived from Home's unlock animation, so the dawn intro would play a second reveal.
+  final bool afterUnlock;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       body: switch (ref.watch(capsuleDetailsProvider(id))) {
         AsyncData(:final value) when !value.sealed => _ToEditor(id: id),
-        AsyncData(:final value) when value.unlocked => _Unlocked(details: value),
+        AsyncData(:final value) when value.unlocked => _Unlocked(details: value, dawn: !afterUnlock),
         AsyncData(:final value) => _Locked(details: value),
         AsyncError(:final error) => Center(child: Text(messageFor(error))),
         _ => const Center(child: CircularProgressIndicator()),
@@ -188,9 +191,10 @@ class _LockedState extends ConsumerState<_Locked> {
 
 /// Capsule Details – Unlocked: the Message in the reading style, read-only.
 class _Unlocked extends ConsumerStatefulWidget {
-  const _Unlocked({required this.details});
+  const _Unlocked({required this.details, this.dawn = true});
 
   final CapsuleDetails details;
+  final bool dawn;
 
   @override
   ConsumerState<_Unlocked> createState() => _UnlockedState();
@@ -205,7 +209,7 @@ class _UnlockedState extends ConsumerState<_Unlocked> with SingleTickerProviderS
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_dawn.isAnimating && !_dawn.isCompleted && !MediaQuery.disableAnimationsOf(context)) {
+    if (widget.dawn && !_dawn.isAnimating && !_dawn.isCompleted && !MediaQuery.disableAnimationsOf(context)) {
       _showDawn = true;
       _dawn.forward().whenComplete(() {
         if (mounted) setState(() => _showDawn = false);

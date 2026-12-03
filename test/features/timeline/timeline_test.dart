@@ -7,7 +7,9 @@ import 'package:time_capsule/core/time/clock.dart';
 import 'package:time_capsule/features/capsule_editor/providers.dart';
 import 'package:time_capsule/features/notifications/providers.dart';
 import 'package:time_capsule/features/profile/providers.dart';
+import 'package:time_capsule/features/timeline/data/dio_timeline_repository.dart';
 import 'package:time_capsule/features/timeline/domain/timeline_repository.dart';
+import 'package:time_capsule/features/timeline/presentation/timeline_controllers.dart' show readyToOpenQuery;
 import 'package:time_capsule/features/timeline/providers.dart';
 import 'package:time_capsule/main.dart';
 
@@ -30,6 +32,9 @@ class FakeTimeline implements TimelineRepository {
   final List<TimelineItem> items;
   final queries = <(TimelineQuery, String?)>[];
 
+  /// What Home's list asked for, without the unlock animation's ready-to-open lookup.
+  List<(TimelineQuery, String?)> get listQueries => queries.where((q) => !identical(q.$1, readyToOpenQuery)).toList();
+
   @override
   Future<TimelinePage> page(TimelineQuery query, {String? cursor}) async {
     queries.add((query, cursor));
@@ -41,6 +46,15 @@ class FakeTimeline implements TimelineRepository {
       counts: {for (final st in DisplayStatus.values) st: items.where((i) => i.displayStatus == st).length},
     );
   }
+}
+
+/// The unlock animation already played for every Capsule, so these tests see plain Home.
+class AllSeen implements UnlockSeenStore {
+  @override
+  bool seen(String id) => true;
+
+  @override
+  void markSeen(String id) {}
 }
 
 /// Stands in for browser storage; survives a rebuilt app like a reload does.
@@ -76,6 +90,7 @@ void main() {
         capsuleEditorRepositoryProvider.overrideWithValue(NoDrafts()),
         timelineRepositoryProvider.overrideWithValue(timeline),
         viewPrefsStoreProvider.overrideWithValue(prefs),
+        unlockSeenStoreProvider.overrideWithValue(AllSeen()),
         clockProvider.overrideWith((ref) => Stream.value(now)),
         initialLocationProvider.overrideWithValue(location),
       ],
@@ -119,29 +134,29 @@ void main() {
 
   testWidgets('Sort, Category and role choices go to the server', (tester) async {
     await start(tester);
-    expect(timeline.queries.last.$1.sort, TimelineSort.soonest);
+    expect(timeline.listQueries.last.$1.sort, TimelineSort.soonest);
     await tester.tap(find.text('Recent'));
     await tester.pumpAndSettle();
-    expect(timeline.queries.last.$1.sort, TimelineSort.recent);
+    expect(timeline.listQueries.last.$1.sort, TimelineSort.recent);
 
     // Category and role sit in the Filters sheet (mobile design).
     await tester.tap(find.text('Filters'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Other').last);
     await tester.pumpAndSettle();
-    expect(timeline.queries.last.$1.category, 'other');
+    expect(timeline.listQueries.last.$1.category, 'other');
     await tester.tap(find.text('Received').last);
     await tester.pumpAndSettle();
-    expect(timeline.queries.last.$1.role, CapsuleRole.received);
+    expect(timeline.listQueries.last.$1.role, CapsuleRole.received);
   });
 
   testWidgets('20 per page; scrolling to the end loads the next page', (tester) async {
     timeline = FakeTimeline([for (var i = 0; i < 25; i++) draft(i)]);
     await start(tester);
-    expect(timeline.queries, hasLength(1));
+    expect(timeline.listQueries, hasLength(1));
     await tester.scrollUntilVisible(find.text('Draft 24'), 400, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
-    expect(timeline.queries.last.$2, '20');
+    expect(timeline.listQueries.last.$2, '20');
     expect(find.text('Draft 24'), findsOneWidget);
   });
 
@@ -161,6 +176,27 @@ void main() {
     await start(tester);
     expect(find.text('No capsules yet.'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Create your first capsule'), findsOneWidget);
+  });
+
+  group('Ready to open', () {
+    test('Timeline JSON: readyToOpen and sealedAt; older servers send neither', () {
+      final j = {'id': 'a', 'displayStatus': 'unlocked', 'role': 'received'};
+      final old = timelineItemFromJson(j);
+      expect((old.readyToOpen, old.sealedAt), (false, null));
+      final item = timelineItemFromJson({...j, 'readyToOpen': true, 'sealedAt': '2025-12-03T10:00:00.000Z'});
+      expect((item.readyToOpen, item.sealedAt), (true, DateTime.utc(2025, 12, 3, 10)));
+    });
+
+    testWidgets('An unlocked Capsule I have not opened says "Ready to open" instead of "Unlocked"', (tester) async {
+      timeline = FakeTimeline([
+        TimelineItem(id: 'r', title: 'Our first trip', displayStatus: DisplayStatus.unlocked, role: CapsuleRole.received, readyToOpen: true),
+        sealedItem('Opened', DisplayStatus.unlocked, const Duration(days: -3)),
+      ]);
+      await start(tester, '/timeline?unlocked=none'); // a missing id plays nothing
+      final cards = find.byKey(const Key('timeline-grid'));
+      expect(find.descendant(of: cards, matching: find.text('Ready to open')), findsOneWidget);
+      expect(find.descendant(of: cards, matching: find.text('Unlocked')), findsOneWidget); // the opened one
+    });
   });
 
   group('Sealed states (#15)', () {
