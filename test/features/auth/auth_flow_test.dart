@@ -168,6 +168,15 @@ void main() {
 
     await tester.tap(find.widgetWithText(TextButton, 'Log out'));
     await tester.pumpAndSettle();
+    expect(find.text('Are you sure you want to log out?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Cancel'));
+    await tester.pumpAndSettle();
+    expect(session.loggedOut, isFalse); // Cancel keeps the session
+
+    await tester.tap(find.widgetWithText(TextButton, 'Log out'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Log out'));
+    await tester.pumpAndSettle();
     expect(session.loggedOut, isTrue);
     expect(find.widgetWithText(FilledButton, 'Log in'), findsOneWidget);
   });

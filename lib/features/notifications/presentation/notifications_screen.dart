@@ -102,7 +102,7 @@ class _NotificationCard extends StatelessWidget {
                     Container(
                       width: 44,
                       height: 44,
-                      decoration: const BoxDecoration(color: AppColors.secondary, shape: BoxShape.circle),
+                      decoration: const BoxDecoration(color: AppColors.rose100, shape: BoxShape.circle),
                       child: Center(
                         child: AppIcon(
                           switch (n.type) {

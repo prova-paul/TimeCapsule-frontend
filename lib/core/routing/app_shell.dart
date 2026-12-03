@@ -190,11 +190,19 @@ class _BottomNav extends ConsumerWidget {
                             constraints: const BoxConstraints(minWidth: 16),
                             height: 16,
                             padding: const EdgeInsets.symmetric(horizontal: 4),
-                            alignment: Alignment.center,
-                            decoration: const BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.all(Radius.circular(8))),
-                            child: Text(
-                              '$count',
-                              style: const TextStyle(fontFamily: AppFonts.sans, fontSize: 10, height: 1, fontWeight: FontWeight.w600, color: AppColors.surface),
+                            // A ring in the nav's white keeps the pill off the bell icon.
+                            decoration: const BoxDecoration(
+                              color: AppColors.primary,
+                              borderRadius: BorderRadius.all(Radius.circular(8)),
+                              boxShadow: [BoxShadow(color: AppColors.surface, spreadRadius: 2)],
+                            ),
+                            // Not `alignment`: inside Center that stretches the pill across the whole tab.
+                            child: Center(
+                              widthFactor: 1,
+                              child: Text(
+                                count > 99 ? '99+' : '$count',
+                                style: const TextStyle(fontFamily: AppFonts.sans, fontSize: 10, height: 1, fontWeight: FontWeight.w600, color: AppColors.surface),
+                              ),
                             ),
                           ),
                         ),

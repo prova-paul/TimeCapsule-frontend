@@ -6,6 +6,7 @@ import '../../../core/errors/app_error.dart';
 import '../../../core/files/image_picker.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_icon.dart';
+import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/phone_column.dart';
 import '../../../core/widgets/character_counter.dart';
 import '../../../core/widgets/page_header.dart';
@@ -43,7 +44,11 @@ class ProfileSettingsScreen extends ConsumerWidget {
                         _ => const Center(child: CircularProgressIndicator()),
                       },
                       TextButton.icon(
-                        onPressed: () => ref.read(sessionProvider.notifier).logout(),
+                        onPressed: () async {
+                          final ok = await showConfirmDialog(context,
+                              title: 'Log out?', message: 'Are you sure you want to log out?', confirmLabel: 'Log out', icon: AppIcons.logout);
+                          if (ok) await ref.read(sessionProvider.notifier).logout();
+                        },
                         icon: const AppIcon(AppIcons.logout, size: 18, color: AppColors.primaryStrong),
                         label: const Text('Log out'),
                       ),

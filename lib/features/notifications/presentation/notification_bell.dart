@@ -32,13 +32,15 @@ class NotificationBell extends ConsumerWidget {
                   constraints: const BoxConstraints(minWidth: 18),
                   height: 18,
                   padding: const EdgeInsets.symmetric(horizontal: 5),
-                  alignment: Alignment.center,
                   decoration: const BoxDecoration(
                     color: AppColors.primary,
                     borderRadius: BorderRadius.all(Radius.circular(9)),
                     boxShadow: [BoxShadow(color: AppColors.background, spreadRadius: 2)],
                   ),
-                  child: Text('$count', style: const TextStyle(fontFamily: AppFonts.sans, fontSize: 11, height: 1, fontWeight: FontWeight.w600, color: AppColors.surface)),
+                  child: Center(
+                    widthFactor: 1,
+                    child: Text(count > 99 ? '99+' : '$count', style: const TextStyle(fontFamily: AppFonts.sans, fontSize: 11, height: 1, fontWeight: FontWeight.w600, color: AppColors.surface)),
+                  ),
                 ),
               ),
           ]),

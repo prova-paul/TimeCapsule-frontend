@@ -133,4 +133,12 @@ void main() {
     expect(find.descendant(of: find.byKey(const Key('notification-card')), matching: find.byType(CircleAvatar)), findsNothing);
     expect(find.byKey(const Key('notification-card')), findsNWidgets(3));
   });
+
+  testWidgets('A big unread count stays a small pill (99+) on the bottom nav', (tester) async {
+    notes.items.addAll([for (var i = 0; i < 120; i++) NotificationItem(id: 'x$i', type: NotificationType.sealed, capsuleId: 'x$i', title: 'X', read: false)]);
+    await start(tester, '/settings');
+    final pill = find.text('99+');
+    expect(pill, findsOneWidget);
+    expect(tester.getSize(find.ancestor(of: pill, matching: find.byType(Container)).first).width, lessThan(40));
+  });
 }
